@@ -23,6 +23,7 @@ import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { useWatchlist } from '@/context';
+import { AddTickerModal } from '@/components/modals/AddTickerModal';
 
 interface StockData {
   id: string;
@@ -58,6 +59,8 @@ export const PriceBoardScreen: React.FC = () => {
     fetchWatchlistById,
     createWatchlist,
     deleteWatchlist,
+    addTickerToWatchlist,
+    removeTickerFromWatchlist,
   } = useWatchlist();
   
   const [activeTab, setActiveTab] = useState(0);
@@ -66,6 +69,7 @@ export const PriceBoardScreen: React.FC = () => {
   const [searchFocused, setSearchFocused] = useState(false);
   const [showWatchlistPicker, setShowWatchlistPicker] = useState(false);
   const [showCreateWatchlist, setShowCreateWatchlist] = useState(false);
+  const [showAddTickerModal, setShowAddTickerModal] = useState(false);
   const [newWatchlistName, setNewWatchlistName] = useState('');
   const [isCreating, setIsCreating] = useState(false);
 
@@ -107,6 +111,30 @@ export const PriceBoardScreen: React.FC = () => {
     }
   };
 
+  const handleAddTickerToWatchlist = async (ticker: string): Promise<boolean> => {
+    if (!selectedWatchlistId) {
+      console.error('No watchlist selected');
+      return false;
+    }
+
+    const success = await addTickerToWatchlist(selectedWatchlistId, ticker);
+    if (success) {
+      // Refresh the selected watchlist to show new ticker
+      await fetchWatchlistById(selectedWatchlistId);
+    }
+    return success;
+  };
+
+  const handleRemoveTickerFromWatchlist = async (ticker: string) => {
+    if (!selectedWatchlistId) return;
+
+    const success = await removeTickerFromWatchlist(selectedWatchlistId, ticker);
+    if (success) {
+      // Refresh the selected watchlist
+      await fetchWatchlistById(selectedWatchlistId);
+    }
+  };
+
   const formatNumber = (num: number) => {
     if (num >= 1000000) {
       const formatted = (num / 1000000).toFixed(2);
@@ -145,16 +173,23 @@ export const PriceBoardScreen: React.FC = () => {
           {item.change === 0 ? '-' : item.change > 0 ? `+${item.change.toFixed(2)}` : item.change.toFixed(2)}
         </Text>
         <Text className="flex-[1.2] text-[13px] font-medium text-right" style={{ color: Neutral.gray400 }}>{formatVolume(item.totalVolume)}</Text>
-        <TouchableOpacity className="w-[30px] items-center justify-center ml-2">
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-            <Path
-              d="M6 18L18 6M6 6l12 12"
-              stroke={Neutral.gray400}
-              strokeWidth={2}
-              strokeLinecap="round"
-            />
-          </Svg>
-        </TouchableOpacity>
+        
+        {/* Delete button - only show in watchlist tab */}
+        {activeTab === 0 && selectedWatchlistId && (
+          <TouchableOpacity 
+            className="w-[30px] items-center justify-center ml-2"
+            onPress={() => handleRemoveTickerFromWatchlist(item.symbol)}
+          >
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M6 18L18 6M6 6l12 12"
+                stroke="#ef4444"
+                strokeWidth={2}
+                strokeLinecap="round"
+              />
+            </Svg>
+          </TouchableOpacity>
+        )}
       </View>
     );
   };
@@ -404,19 +439,37 @@ export const PriceBoardScreen: React.FC = () => {
                   />
                 </Svg>
               </TouchableOpacity>
-              <TouchableOpacity 
-                className="rounded-lg overflow-hidden"
-                onPress={() => setShowCreateWatchlist(true)}
-              >
-                <LinearGradient
-                  colors={['#16a34a', '#14b8a6']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  className="px-6 py-3"
+              
+              {/* Show "Thêm mã" if watchlist is selected, otherwise "Tạo mới" */}
+              {selectedWatchlistId ? (
+                <TouchableOpacity 
+                  className="rounded-lg overflow-hidden"
+                  onPress={() => setShowAddTickerModal(true)}
                 >
-                  <Text className="text-[15px] font-semibold text-white">Tạo mới</Text>
-                </LinearGradient>
-              </TouchableOpacity>
+                  <LinearGradient
+                    colors={['#16a34a', '#14b8a6']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    className="px-6 py-3"
+                  >
+                    <Text className="text-[15px] font-semibold text-white">Thêm mã</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity 
+                  className="rounded-lg overflow-hidden"
+                  onPress={() => setShowCreateWatchlist(true)}
+                >
+                  <LinearGradient
+                    colors={['#16a34a', '#14b8a6']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    className="px-6 py-3"
+                  >
+                    <Text className="text-[15px] font-semibold text-white">Tạo mới</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              )}
             </View>
           )}
 
@@ -548,6 +601,31 @@ export const PriceBoardScreen: React.FC = () => {
                       </View>
                     </TouchableOpacity>
                   ))}
+                  
+                  {/* Create New Watchlist Button */}
+                  <TouchableOpacity
+                    onPress={() => {
+                      setShowWatchlistPicker(false);
+                      setShowCreateWatchlist(true);
+                    }}
+                    className="px-6 py-4 border-t border-white/[0.1] mt-2"
+                  >
+                    <View className="flex-row items-center">
+                      <View className="w-10 h-10 rounded-full bg-white/[0.08] items-center justify-center mr-3">
+                        <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+                          <Path
+                            d="M12 5v14m-7-7h14"
+                            stroke={Primary[400]}
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                          />
+                        </Svg>
+                      </View>
+                      <Text className="text-[16px] font-semibold" style={{ color: Primary[400] }}>
+                        Tạo danh mục mới
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
                 </ScrollView>
               </View>
             </TouchableOpacity>
@@ -620,6 +698,14 @@ export const PriceBoardScreen: React.FC = () => {
             </TouchableOpacity>
           </TouchableOpacity>
         </Modal>
+
+        {/* Add Ticker Modal */}
+        <AddTickerModal
+          visible={showAddTickerModal}
+          onClose={() => setShowAddTickerModal(false)}
+          onAddTicker={handleAddTickerToWatchlist}
+          existingTickers={selectedWatchlist?.tickers || []}
+        />
       </SafeAreaView>
     </>
   );

@@ -58,3 +58,12 @@ export interface ResetPasswordRequest {
   otp: string;
   newPassword: string;
 }
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  pageIndex: number;
+  totalPages: number;
+  totalCount: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
