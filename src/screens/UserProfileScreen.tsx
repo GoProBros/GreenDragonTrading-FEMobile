@@ -3,7 +3,7 @@
  * Hiển thị thông tin và cài đặt tài khoản
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -15,8 +15,32 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Neutral, Primary } from '@/constants';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
+import { useNavigation } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { RootStackParamList } from '@/types';
+import { useAuth } from '@/context/AuthContext';
+import { LogoutConfirmDialog } from '@/components/ui';
+
+type UserProfileScreenNavigationProp = StackNavigationProp<RootStackParamList, 'UserProfile'>;
 
 export const UserProfileScreen: React.FC = () => {
+  const navigation = useNavigation<UserProfileScreenNavigationProp>();
+  const { user, logout, isLoading } = useAuth();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [showLogoutDialog, setShowLogoutDialog] = useState(false);
+
+  const handleLogoutConfirm = async () => {
+    try {
+      setIsLoggingOut(true);
+      await logout();
+      setShowLogoutDialog(false);
+      // Navigation sẽ tự động chuyển về Auth screen
+    } catch (error) {
+      setIsLoggingOut(false);
+      setShowLogoutDialog(false);
+      // Optional: Show error toast
+    }
+  };
   const MenuItem = ({ icon, title, subtitle, onPress }: { 
     icon: React.ReactNode; 
     title: string; 
@@ -57,7 +81,21 @@ export const UserProfileScreen: React.FC = () => {
           className="flex-1"
         >
           {/* Header */}
-          <View className="px-4 py-3 border-b border-white/[0.05]">
+          <View className="flex-row items-center px-4 py-3 border-b border-white/[0.05]">
+            <TouchableOpacity 
+              onPress={() => navigation.goBack()}
+              className="mr-3 w-10 h-10 items-center justify-center -ml-2"
+            >
+              <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M15 18l-6-6 6-6"
+                  stroke="#ffffff"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </TouchableOpacity>
             <Text className="text-xl font-bold text-white">Tài khoản</Text>
           </View>
 
@@ -73,8 +111,8 @@ export const UserProfileScreen: React.FC = () => {
                     <Text className="text-2xl font-bold text-white">TN</Text>
                   </LinearGradient>
                   <View className="flex-1 ml-4">
-                    <Text className="text-lg font-bold text-white">Trần Ngọc</Text>
-                    <Text className="text-[14px] text-gray-400 mt-1">tranngoc@example.com</Text>
+                    <Text className="text-lg font-bold text-white">{user?.fullName || 'Người dùng'}</Text>
+                    <Text className="text-[14px] text-gray-400 mt-1">{user?.email || ''}</Text>
                   </View>
                 </View>
                 <TouchableOpacity className="mt-4 bg-white/[0.08] rounded-lg py-3 items-center">
@@ -228,8 +266,14 @@ export const UserProfileScreen: React.FC = () => {
 
             {/* Logout Button */}
             <View className="px-4 py-6">
-              <TouchableOpacity className="bg-red-500/10 rounded-lg py-3 items-center border border-red-500/30">
-                <Text className="text-[15px] font-semibold text-red-500">Đăng xuất</Text>
+              <TouchableOpacity 
+                className="bg-red-500/10 rounded-lg py-3 items-center border border-red-500/30"
+                onPress={() => setShowLogoutDialog(true)}
+                disabled={isLoggingOut}
+              >
+                <Text className="text-[15px] font-semibold text-red-500">
+                  Đăng xuất
+                </Text>
               </TouchableOpacity>
             </View>
 
@@ -239,6 +283,14 @@ export const UserProfileScreen: React.FC = () => {
           </ScrollView>
         </LinearGradient>
       </SafeAreaView>
+
+      {/* Logout Confirmation Dialog */}
+      <LogoutConfirmDialog
+        visible={showLogoutDialog}
+        onConfirm={handleLogoutConfirm}
+        onCancel={() => setShowLogoutDialog(false)}
+        isLoading={isLoggingOut}
+      />
     </>
   );
 };

@@ -26,6 +26,7 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { AuthStackParamList } from '@/types';
 import { Spacing, Typography, BorderRadius, Primary } from '@/constants';
 import { useAuth } from '@/context/AuthContext';
+import { validateLoginForm, parseBackendValidationErrors } from '@/utils/validation';
 
 type LoginScreenNavigationProp = StackNavigationProp<AuthStackParamList, 'Login'>;
 
@@ -72,6 +73,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Animations
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -111,12 +113,38 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
     ).start();
   }, []);
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
+    // Client-side validation
+    const validation = validateLoginForm({ email, password });
+    
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      return;
+    }
+
+    setErrors({});
     setIsLoading(true);
-    setTimeout(() => {
+    
+    try {
+      const result = await login({ email, password });
+      
+      if (!result.success) {
+        // Parse backend validation errors if available
+        if (result.validationErrors) {
+          const backendErrors = parseBackendValidationErrors(result.validationErrors);
+          setErrors(backendErrors);
+        } else {
+          // General error message
+          setErrors({ general: result.message });
+        }
+      }
+      // Nếu thành công, AuthContext sẽ tự động cập nhật isAuthenticated
+      // và navigation sẽ được xử lý bởi navigator
+    } catch (error: any) {
+      setErrors({ general: error.message || 'Đã xảy ra lỗi khi đăng nhập' });
+    } finally {
       setIsLoading(false);
-      login(); // Chuyển sang trang chủ
-    }, 1500);
+    }
   };
 
   return (
@@ -188,10 +216,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
               {/* Form */}
               <View style={styles.form}>
+                {/* General Error Message */}
+                {errors.general ? (
+                  <View style={styles.errorContainer}>
+                    <Text style={styles.errorText}>{errors.general}</Text>
+                  </View>
+                ) : null}
+
                 {/* Email Input */}
                 <View style={styles.inputContainer}>
                   <Text style={styles.inputLabel}>EMAIL</Text>
-                  <View style={styles.inputWrapper}>
+                  <View style={[styles.inputWrapper, errors.email && styles.inputWrapperError]}>
                     <View style={styles.inputIcon}>
                       <Text style={styles.iconText}>✉️</Text>
                     </View>
@@ -200,18 +235,27 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
                       placeholder="Địa chỉ email của bạn"
                       placeholderTextColor="rgba(255, 255, 255, 0.3)"
                       value={email}
-                      onChangeText={setEmail}
+                      onChangeText={(text) => {
+                        setEmail(text);
+                        // Clear error khi user bắt đầu nhập
+                        if (errors.email) {
+                          setErrors(prev => ({ ...prev, email: '' }));
+                        }
+                      }}
                       keyboardType="email-address"
                       autoCapitalize="none"
                       autoCorrect={false}
                     />
                   </View>
+                  {errors.email ? (
+                    <Text style={styles.fieldErrorText}>{errors.email}</Text>
+                  ) : null}
                 </View>
 
                 {/* Password Input */}
                 <View style={styles.inputContainer}>
                   <Text style={styles.inputLabel}>MẬT KHẨU</Text>
-                  <View style={styles.inputWrapper}>
+                  <View style={[styles.inputWrapper, errors.password && styles.inputWrapperError]}>
                     <View style={styles.inputIcon}>
                       <Text style={styles.iconText}>🔒</Text>
                     </View>
@@ -220,7 +264,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
                       placeholder="Nhập mật khẩu"
                       placeholderTextColor="rgba(255, 255, 255, 0.3)"
                       value={password}
-                      onChangeText={setPassword}
+                      onChangeText={(text) => {
+                        setPassword(text);
+                        // Clear error khi user bắt đầu nhập
+                        if (errors.password) {
+                          setErrors(prev => ({ ...prev, password: '' }));
+                        }
+                      }}
                       secureTextEntry={!showPassword}
                       autoCapitalize="none"
                     />
@@ -233,6 +283,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
                       </Text>
                     </TouchableOpacity>
                   </View>
+                  {errors.password ? (
+                    <Text style={styles.fieldErrorText}>{errors.password}</Text>
+                  ) : null}
                 </View>
 
                 {/* Remember & Forgot */}
@@ -544,5 +597,27 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Primary[500],
     fontWeight: '700',
+  },
+  errorContainer: {
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.3)',
+    borderRadius: 12,
+    padding: Spacing[4],
+    marginBottom: Spacing[4],
+  },
+  errorText: {
+    color: '#ef4444',
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  inputWrapperError: {
+    borderColor: 'rgba(239, 68, 68, 0.5)',
+  },
+  fieldErrorText: {
+    color: '#ef4444',
+    fontSize: 12,
+    marginTop: Spacing[1],
+    marginLeft: Spacing[2],
   },
 });

@@ -24,6 +24,8 @@ import MaskedView from '@react-native-masked-view/masked-view';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { AuthStackParamList } from '@/types';
 import { Spacing, Primary } from '@/constants';
+import { useAuth } from '@/context/AuthContext';
+import { validateRegisterForm, parseBackendValidationErrors } from '@/utils/validation';
 
 type RegisterScreenNavigationProp = StackNavigationProp<AuthStackParamList, 'Register'>;
 
@@ -121,14 +123,18 @@ const Spinner: React.FC = () => {
 };
 
 export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) => {
+  const { register } = useAuth();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [successMessage, setSuccessMessage] = useState('');
 
   // Animations
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -137,9 +143,9 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
   const rotateAnim = useRef(new Animated.Value(0)).current;
   const glowAnim = useRef(new Animated.Value(1)).current;
 
-  // Input focus animations
+  // Input focus animations (5 inputs: fullName, email, phone, password, confirmPassword)
   const inputScales = useRef(
-    Array(4)
+    Array(5)
       .fill(0)
       .map(() => new Animated.Value(1))
   ).current;
@@ -213,11 +219,61 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
     }).start();
   };
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
+    // Clear previous errors
+    setErrors({});
+    setSuccessMessage('');
+
+    // Check terms agreement first
+    if (!agreeTerms) {
+      setErrors({ general: 'Vui lòng đồng ý với điều khoản dịch vụ' });
+      return;
+    }
+
+    // Client-side validation
+    const validation = validateRegisterForm({
+      email,
+      password,
+      fullName,
+      phoneNumber,
+      confirmPassword,
+    });
+    
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      return;
+    }
+
     setIsLoading(true);
-    setTimeout(() => {
+    
+    try {
+      const result = await register({
+        email,
+        password,
+        fullName,
+        phoneNumber,
+      });
+
+      if (result.success) {
+        setSuccessMessage(result.message);
+        // Chuyển về màn hình login sau 2s
+        setTimeout(() => {
+          navigation.navigate('Login');
+        }, 2000);
+      } else {
+        // Parse backend validation errors if available
+        if (result.validationErrors) {
+          const backendErrors = parseBackendValidationErrors(result.validationErrors);
+          setErrors(backendErrors);
+        } else {
+          setErrors({ general: result.message });
+        }
+      }
+    } catch (error: any) {
+      setErrors({ general: error.message || 'Đã xảy ra lỗi khi đăng ký' });
+    } finally {
       setIsLoading(false);
-    }, 2000);
+    }
   };
 
   const rotate = rotateAnim.interpolate({
@@ -349,6 +405,20 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
 
               {/* Form với Glass Morphism */}
               <View style={styles.form}>
+                {/* General Error Message */}
+                {errors.general ? (
+                  <View style={styles.errorContainer}>
+                    <Text style={styles.errorText}>{errors.general}</Text>
+                  </View>
+                ) : null}
+
+                {/* Success Message */}
+                {successMessage ? (
+                  <View style={styles.successContainer}>
+                    <Text style={styles.successText}>{successMessage}</Text>
+                  </View>
+                ) : null}
+
                 {/* Full Name Input */}
                 <Animated.View
                   style={[
@@ -357,7 +427,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
                   ]}
                 >
                   <Text style={styles.inputLabel}>HỌ VÀ TÊN</Text>
-                  <View style={styles.inputWrapper}>
+                  <View style={[styles.inputWrapper, errors.fullName && styles.inputWrapperError]}>
                     <LinearGradient
                       colors={['rgba(34, 197, 94, 0.05)', 'rgba(16, 185, 129, 0.05)']}
                       start={{ x: 0, y: 0 }}
@@ -372,13 +442,21 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
                         placeholder="Nguyễn Văn A"
                         placeholderTextColor="rgba(255, 255, 255, 0.3)"
                         value={fullName}
-                        onChangeText={setFullName}
+                        onChangeText={(text) => {
+                          setFullName(text);
+                          if (errors.fullName) {
+                            setErrors(prev => ({ ...prev, fullName: '' }));
+                          }
+                        }}
                         onFocus={() => handleInputFocus(0)}
                         onBlur={() => handleInputBlur(0)}
                         autoCapitalize="words"
                       />
                     </LinearGradient>
                   </View>
+                  {errors.fullName ? (
+                    <Text style={styles.fieldErrorText}>{errors.fullName}</Text>
+                  ) : null}
                 </Animated.View>
 
                 {/* Email Input */}
@@ -389,7 +467,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
                   ]}
                 >
                   <Text style={styles.inputLabel}>EMAIL</Text>
-                  <View style={styles.inputWrapper}>
+                  <View style={[styles.inputWrapper, errors.email && styles.inputWrapperError]}>
                     <LinearGradient
                       colors={['rgba(34, 197, 94, 0.05)', 'rgba(16, 185, 129, 0.05)']}
                       start={{ x: 0, y: 0 }}
@@ -404,7 +482,12 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
                         placeholder="email@example.com"
                         placeholderTextColor="rgba(255, 255, 255, 0.3)"
                         value={email}
-                        onChangeText={setEmail}
+                        onChangeText={(text) => {
+                          setEmail(text);
+                          if (errors.email) {
+                            setErrors(prev => ({ ...prev, email: '' }));
+                          }
+                        }}
                         onFocus={() => handleInputFocus(1)}
                         onBlur={() => handleInputBlur(1)}
                         keyboardType="email-address"
@@ -413,17 +496,61 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
                       />
                     </LinearGradient>
                   </View>
+                  {errors.email ? (
+                    <Text style={styles.fieldErrorText}>{errors.email}</Text>
+                  ) : null}
                 </Animated.View>
 
-                {/* Password Input */}
+                {/* Phone Number Input */}
                 <Animated.View
                   style={[
                     styles.inputContainer,
                     { transform: [{ scale: inputScales[2] }] },
                   ]}
                 >
+                  <Text style={styles.inputLabel}>SỐ ĐIỆN THOẠI</Text>
+                  <View style={[styles.inputWrapper, errors.phoneNumber && styles.inputWrapperError]}>
+                    <LinearGradient
+                      colors={['rgba(34, 197, 94, 0.05)', 'rgba(16, 185, 129, 0.05)']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.inputGradient}
+                    >
+                      <View style={styles.inputIcon}>
+                        <Text style={styles.iconText}>📱</Text>
+                      </View>
+                      <TextInput
+                        style={styles.input}
+                        placeholder="0901234567"
+                        placeholderTextColor="rgba(255, 255, 255, 0.3)"
+                        value={phoneNumber}
+                        onChangeText={(text) => {
+                          setPhoneNumber(text);
+                          if (errors.phoneNumber) {
+                            setErrors(prev => ({ ...prev, phoneNumber: '' }));
+                          }
+                        }}
+                        onFocus={() => handleInputFocus(2)}
+                        onBlur={() => handleInputBlur(2)}
+                        keyboardType="phone-pad"
+                        autoCapitalize="none"
+                      />
+                    </LinearGradient>
+                  </View>
+                  {errors.phoneNumber ? (
+                    <Text style={styles.fieldErrorText}>{errors.phoneNumber}</Text>
+                  ) : null}
+                </Animated.View>
+
+                {/* Password Input */}
+                <Animated.View
+                  style={[
+                    styles.inputContainer,
+                    { transform: [{ scale: inputScales[3] }] },
+                  ]}
+                >
                   <Text style={styles.inputLabel}>MẬT KHẨU</Text>
-                  <View style={styles.inputWrapper}>
+                  <View style={[styles.inputWrapper, errors.password && styles.inputWrapperError]}>
                     <LinearGradient
                       colors={['rgba(34, 197, 94, 0.05)', 'rgba(16, 185, 129, 0.05)']}
                       start={{ x: 0, y: 0 }}
@@ -435,12 +562,17 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
                       </View>
                       <TextInput
                         style={styles.input}
-                        placeholder="Tối thiểu 8 ký tự"
+                        placeholder="Tối thiểu 6 ký tự, bao gồm chữ hoa, thường và số"
                         placeholderTextColor="rgba(255, 255, 255, 0.3)"
                         value={password}
-                        onChangeText={setPassword}
-                        onFocus={() => handleInputFocus(2)}
-                        onBlur={() => handleInputBlur(2)}
+                        onChangeText={(text) => {
+                          setPassword(text);
+                          if (errors.password) {
+                            setErrors(prev => ({ ...prev, password: '' }));
+                          }
+                        }}
+                        onFocus={() => handleInputFocus(3)}
+                        onBlur={() => handleInputBlur(3)}
                         secureTextEntry={!showPassword}
                         autoCapitalize="none"
                       />
@@ -454,17 +586,20 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
                       </TouchableOpacity>
                     </LinearGradient>
                   </View>
+                  {errors.password ? (
+                    <Text style={styles.fieldErrorText}>{errors.password}</Text>
+                  ) : null}
                 </Animated.View>
 
                 {/* Confirm Password Input */}
                 <Animated.View
                   style={[
                     styles.inputContainer,
-                    { transform: [{ scale: inputScales[3] }] },
+                    { transform: [{ scale: inputScales[4] }] },
                   ]}
                 >
                   <Text style={styles.inputLabel}>XÁC NHẬN MẬT KHẨU</Text>
-                  <View style={styles.inputWrapper}>
+                  <View style={[styles.inputWrapper, errors.confirmPassword && styles.inputWrapperError]}>
                     <LinearGradient
                       colors={['rgba(34, 197, 94, 0.05)', 'rgba(16, 185, 129, 0.05)']}
                       start={{ x: 0, y: 0 }}
@@ -479,7 +614,12 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
                         placeholder="Nhập lại mật khẩu"
                         placeholderTextColor="rgba(255, 255, 255, 0.3)"
                         value={confirmPassword}
-                        onChangeText={setConfirmPassword}
+                        onChangeText={(text) => {
+                          setConfirmPassword(text);
+                          if (errors.confirmPassword) {
+                            setErrors(prev => ({ ...prev, confirmPassword: '' }));
+                          }
+                        }}
                         secureTextEntry={!showConfirmPassword}
                         autoCapitalize="none"
                       />
@@ -493,6 +633,9 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
                       </TouchableOpacity>
                     </LinearGradient>
                   </View>
+                  {errors.confirmPassword ? (
+                    <Text style={styles.fieldErrorText}>{errors.confirmPassword}</Text>
+                  ) : null}
                 </Animated.View>
 
                 {/* Terms & Conditions */}
@@ -871,5 +1014,40 @@ const styles = StyleSheet.create({
   loginLink: {
     fontSize: 14,
     fontWeight: '700',
+  },
+  errorContainer: {
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.3)',
+    borderRadius: 12,
+    padding: Spacing[4],
+    marginBottom: Spacing[4],
+  },
+  errorText: {
+    color: '#ef4444',
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  successContainer: {
+    backgroundColor: 'rgba(34, 197, 94, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(34, 197, 94, 0.3)',
+    borderRadius: 12,
+    padding: Spacing[4],
+    marginBottom: Spacing[4],
+  },
+  successText: {
+    color: Primary[400],
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  inputWrapperError: {
+    borderColor: 'rgba(239, 68, 68, 0.5)',
+  },
+  fieldErrorText: {
+    color: '#ef4444',
+    fontSize: 12,
+    marginTop: Spacing[1],
+    marginLeft: Spacing[2],
   },
 });
