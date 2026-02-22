@@ -1,0 +1,242 @@
+/**
+ * SignalR Market Data Service
+ * Manages real-time market data connection and subscriptions
+ */
+
+import * as SignalR from '@microsoft/signalr';
+import { MarketSymbolDto } from '../types/marketData';
+
+const SIGNALR_HUB_URL = 'https://chung-khoan-api.techleaf.pro/hubs/marketdata';
+
+type MarketDataCallback = (data: MarketSymbolDto) => void;
+type ConnectionStateCallback = (state: SignalR.HubConnectionState) => void;
+
+class MarketDataService {
+  private connection: SignalR.HubConnection | null = null;
+  private subscribers: Map<string, Set<MarketDataCallback>> = new Map();
+  private stateCallbacks: Set<ConnectionStateCallback> = new Set();
+  private reconnectAttempts = 0;
+  private maxReconnectAttempts = 5;
+  private isManuallyDisconnected = false;
+
+  /**
+   * Initialize SignalR connection
+   */
+  async connect(): Promise<void> {
+    if (this.connection?.state === SignalR.HubConnectionState.Connected) {
+      console.log('SignalR already connected');
+      return;
+    }
+
+    try {
+      this.connection = new SignalR.HubConnectionBuilder()
+        .withUrl(SIGNALR_HUB_URL, {
+          skipNegotiation: true,
+          transport: SignalR.HttpTransportType.WebSockets,
+        })
+        .withAutomaticReconnect({
+          nextRetryDelayInMilliseconds: (retryContext) => {
+            // Exponential backoff: 0s, 2s, 10s, 30s, then 60s
+            if (retryContext.previousRetryCount === 0) return 0;
+            if (retryContext.previousRetryCount === 1) return 2000;
+            if (retryContext.previousRetryCount === 2) return 10000;
+            if (retryContext.previousRetryCount === 3) return 30000;
+            return 60000;
+          },
+        })
+        .configureLogging(SignalR.LogLevel.Information)
+        .build();
+
+      // Handle incoming market data
+      this.connection.on('ReceiveMarketData', (data: MarketSymbolDto) => {
+        this.handleMarketDataUpdate(data);
+      });
+
+      // Handle batch market data
+      this.connection.on('ReceiveBatchMarketData', (dataArray: MarketSymbolDto[]) => {
+        dataArray.forEach((data) => this.handleMarketDataUpdate(data));
+      });
+
+      // Connection state handlers
+      this.connection.onreconnecting(() => {
+        console.log('SignalR reconnecting...');
+        this.notifyStateChange(SignalR.HubConnectionState.Reconnecting);
+        this.reconnectAttempts++;
+      });
+
+      this.connection.onreconnected(() => {
+        console.log('SignalR reconnected');
+        this.notifyStateChange(SignalR.HubConnectionState.Connected);
+        this.reconnectAttempts = 0;
+        this.resubscribeAll();
+      });
+
+      this.connection.onclose((error) => {
+        console.log('SignalR connection closed:', error?.message);
+        this.notifyStateChange(SignalR.HubConnectionState.Disconnected);
+        
+        // Try to reconnect if not manually disconnected
+        if (!this.isManuallyDisconnected && this.reconnectAttempts < this.maxReconnectAttempts) {
+          setTimeout(() => this.connect(), 5000);
+        }
+      });
+
+      // Start connection
+      await this.connection.start();
+      console.log('SignalR connected successfully');
+      this.notifyStateChange(SignalR.HubConnectionState.Connected);
+      this.reconnectAttempts = 0;
+      
+    } catch (error) {
+      console.error('SignalR connection failed:', error);
+      this.notifyStateChange(SignalR.HubConnectionState.Disconnected);
+      
+      // Retry connection
+      if (this.reconnectAttempts < this.maxReconnectAttempts) {
+        this.reconnectAttempts++;
+        setTimeout(() => this.connect(), 5000);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Disconnect from SignalR hub
+   */
+  async disconnect(): Promise<void> {
+    this.isManuallyDisconnected = true;
+    if (this.connection) {
+      await this.connection.stop();
+      this.connection = null;
+      console.log('SignalR disconnected');
+    }
+    this.subscribers.clear();
+  }
+
+  /**
+   * Subscribe to market data for specific symbols
+   */
+  async subscribeToSymbols(symbols: string[], callback: MarketDataCallback): Promise<void> {
+    if (!this.connection || this.connection.state !== SignalR.HubConnectionState.Connected) {
+      console.warn('SignalR not connected, attempting to connect...');
+      await this.connect();
+    }
+
+    // Add callback to subscribers
+    symbols.forEach((symbol) => {
+      const upperSymbol = symbol.toUpperCase();
+      if (!this.subscribers.has(upperSymbol)) {
+        this.subscribers.set(upperSymbol, new Set());
+      }
+      this.subscribers.get(upperSymbol)!.add(callback);
+    });
+
+    // Subscribe via SignalR
+    try {
+      await this.connection!.invoke('SubscribeToSymbols', symbols.map(s => s.toUpperCase()));
+      console.log('Subscribed to symbols:', symbols);
+    } catch (error) {
+      console.error('Failed to subscribe to symbols:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Unsubscribe from market data for specific symbols
+   */
+  async unsubscribeFromSymbols(symbols: string[], callback?: MarketDataCallback): Promise<void> {
+    if (!this.connection || this.connection.state !== SignalR.HubConnectionState.Connected) {
+      return;
+    }
+
+    symbols.forEach((symbol) => {
+      const upperSymbol = symbol.toUpperCase();
+      if (callback) {
+        // Remove specific callback
+        this.subscribers.get(upperSymbol)?.delete(callback);
+        if (this.subscribers.get(upperSymbol)?.size === 0) {
+          this.subscribers.delete(upperSymbol);
+        }
+      } else {
+        // Remove all callbacks for this symbol
+        this.subscribers.delete(upperSymbol);
+      }
+    });
+
+    // Unsubscribe via SignalR only if no more subscribers for these symbols
+    const symbolsToUnsubscribe = symbols.filter(s => !this.subscribers.has(s.toUpperCase()));
+    if (symbolsToUnsubscribe.length > 0) {
+      try {
+        await this.connection.invoke('UnsubscribeFromSymbols', symbolsToUnsubscribe.map(s => s.toUpperCase()));
+        console.log('Unsubscribed from symbols:', symbolsToUnsubscribe);
+      } catch (error) {
+        console.error('Failed to unsubscribe from symbols:', error);
+      }
+    }
+  }
+
+  /**
+   * Subscribe to connection state changes
+   */
+  onConnectionStateChange(callback: ConnectionStateCallback): () => void {
+    this.stateCallbacks.add(callback);
+    
+    // Return unsubscribe function
+    return () => {
+      this.stateCallbacks.delete(callback);
+    };
+  }
+
+  /**
+   * Get current connection state
+   */
+  getConnectionState(): SignalR.HubConnectionState {
+    return this.connection?.state ?? SignalR.HubConnectionState.Disconnected;
+  }
+
+  /**
+   * Handle incoming market data update
+   */
+  private handleMarketDataUpdate(data: MarketSymbolDto): void {
+    const callbacks = this.subscribers.get(data.ticker.toUpperCase());
+    if (callbacks) {
+      callbacks.forEach((callback) => {
+        try {
+          callback(data);
+        } catch (error) {
+          console.error('Error in market data callback:', error);
+        }
+      });
+    }
+  }
+
+  /**
+   * Notify all state change callbacks
+   */
+  private notifyStateChange(state: SignalR.HubConnectionState): void {
+    this.stateCallbacks.forEach((callback) => {
+      try {
+        callback(state);
+      } catch (error) {
+        console.error('Error in state change callback:', error);
+      }
+    });
+  }
+
+  /**
+   * Resubscribe to all symbols after reconnection
+   */
+  private async resubscribeAll(): Promise<void> {
+    if (this.subscribers.size === 0) return;
+
+    const allSymbols = Array.from(this.subscribers.keys());
+    try {
+      await this.connection!.invoke('SubscribeToSymbols', allSymbols);
+      console.log('Resubscribed to', allSymbols.length, 'symbols');
+    } catch (error) {
+      console.error('Failed to resubscribe:', error);
+    }
+  }
+}
+
+export default new MarketDataService();

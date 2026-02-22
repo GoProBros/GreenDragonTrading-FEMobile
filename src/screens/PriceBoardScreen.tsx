@@ -23,7 +23,9 @@ import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { useWatchlist } from '@/context';
+import { useMarketData } from '@/context';
 import { AddTickerModal } from '@/components/modals/AddTickerModal';
+import { CreateWatchlistModal } from '@/components/modals/CreateWatchlistModal';
 
 interface StockData {
   id: string;
@@ -35,16 +37,16 @@ interface StockData {
 }
 
 const MOCK_STOCKS: StockData[] = [
-  { id: '1', symbol: 'VND', price: 18.50, change: 0.05, totalVolume: 10447600, changePercent: 0.27 },
-  { id: '2', symbol: 'CTR', price: 96.70, change: 0.70, totalVolume: 613000, changePercent: 0.73 },
-  { id: '3', symbol: 'HAH', price: 56.50, change: 0.30, totalVolume: 1262300, changePercent: 0.53 },
-  { id: '4', symbol: 'SSI', price: 31.15, change: 0, totalVolume: 18979800, changePercent: 0 },
-  { id: '5', symbol: 'FPT', price: 104.50, change: -1.60, totalVolume: 10833200, changePercent: -1.51 },
-  { id: '6', symbol: 'MSN', price: 84.00, change: -0.10, totalVolume: 10777800, changePercent: -0.12 },
-  { id: '7', symbol: 'VIC', price: 140.50, change: 0, totalVolume: 6881400, changePercent: 0 },
-  { id: '8', symbol: 'HPG', price: 25.80, change: 0.15, totalVolume: 8543200, changePercent: 0.58 },
-  { id: '9', symbol: 'VCB', price: 89.50, change: -0.50, totalVolume: 5432100, changePercent: -0.56 },
-  { id: '10', symbol: 'TCB', price: 45.20, change: 0.80, totalVolume: 9876500, changePercent: 1.80 },
+  { id: '1', symbol: 'VND', price: 18500, change: 50, totalVolume: 10447600, changePercent: 0.27 },
+  { id: '2', symbol: 'CTR', price: 96700, change: 700, totalVolume: 613000, changePercent: 0.73 },
+  { id: '3', symbol: 'HAH', price: 56500, change: 300, totalVolume: 1262300, changePercent: 0.53 },
+  { id: '4', symbol: 'SSI', price: 31150, change: 0, totalVolume: 18979800, changePercent: 0 },
+  { id: '5', symbol: 'FPT', price: 104500, change: -1600, totalVolume: 10833200, changePercent: -1.51 },
+  { id: '6', symbol: 'MSN', price: 84000, change: -100, totalVolume: 10777800, changePercent: -0.12 },
+  { id: '7', symbol: 'VIC', price: 140500, change: 0, totalVolume: 6881400, changePercent: 0 },
+  { id: '8', symbol: 'HPG', price: 25800, change: 150, totalVolume: 8543200, changePercent: 0.58 },
+  { id: '9', symbol: 'VCB', price: 89500, change: -500, totalVolume: 5432100, changePercent: -0.56 },
+  { id: '10', symbol: 'TCB', price: 45200, change: 800, totalVolume: 9876500, changePercent: 1.80 },
   
 ];
 
@@ -52,88 +54,72 @@ const TABS = ['Danh mục', 'Thị trường', 'Phái sinh', 'Chứng quyền', 
 
 export const PriceBoardScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<any>>();
-  const { 
-    watchlists, 
-    isLoading: watchlistLoading, 
-    selectedWatchlist,
-    fetchWatchlistById,
-    createWatchlist,
-    deleteWatchlist,
-    addTickerToWatchlist,
-    removeTickerFromWatchlist,
-  } = useWatchlist();
+  const { watchlists, isLoading, fetchWatchlists, selectedWatchlist, fetchWatchlistById } = useWatchlist();
+  const { getSymbolData, subscribeToSymbols } = useMarketData();
   
   const [activeTab, setActiveTab] = useState(0);
   const [selectedWatchlistId, setSelectedWatchlistId] = useState<number | null>(null);
+  const [showWatchlistPicker, setShowWatchlistPicker] = useState(false);
+  const [showAddTickerModal, setShowAddTickerModal] = useState(false);
+  const [showCreateWatchlistModal, setShowCreateWatchlistModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
-  const [showWatchlistPicker, setShowWatchlistPicker] = useState(false);
-  const [showCreateWatchlist, setShowCreateWatchlist] = useState(false);
-  const [showAddTickerModal, setShowAddTickerModal] = useState(false);
-  const [newWatchlistName, setNewWatchlistName] = useState('');
-  const [isCreating, setIsCreating] = useState(false);
 
-  // Load first watchlist when component mounts or watchlists change
+  // Load watchlists on mount
+  useEffect(() => {
+    fetchWatchlists();
+  }, []);
+
+  // Auto-select first watchlist
   useEffect(() => {
     if (watchlists.length > 0 && !selectedWatchlistId) {
-      const firstWatchlistId = watchlists[0].id;
-      setSelectedWatchlistId(firstWatchlistId);
-      fetchWatchlistById(firstWatchlistId);
+      const firstId = watchlists[0].id;
+      setSelectedWatchlistId(firstId);
+      fetchWatchlistById(firstId);
     }
   }, [watchlists]);
 
-  const handleSelectWatchlist = (id: number) => {
-    setSelectedWatchlistId(id);
-    fetchWatchlistById(id);
-    setShowWatchlistPicker(false);
-  };
+  // Subscribe to market data for tickers in selected watchlist
+  useEffect(() => {
+    if (selectedWatchlist?.tickers && selectedWatchlist.tickers.length > 0) {
+      subscribeToSymbols(selectedWatchlist.tickers);
+    }
+  }, [selectedWatchlist]);
 
-  const handleCreateWatchlist = async () => {
-    if (!newWatchlistName.trim()) return;
-    
-    setIsCreating(true);
-    const success = await createWatchlist({
-      name: newWatchlistName.trim(),
-      tickers: [],
-    });
-    setIsCreating(false);
-    
+  // Get current watchlist name
+  const selectedWatchlistName = watchlists.find(w => w.id === selectedWatchlistId)?.name || 'Chọn danh mục';
+
+  // Handlers
+  const { createWatchlist, addTickerToWatchlist } = useWatchlist();
+
+  const handleCreateWatchlist = async (name: string): Promise<boolean> => {
+    const success = await createWatchlist({ name, tickers: [] });
     if (success) {
-      setNewWatchlistName('');
-      setShowCreateWatchlist(false);
-    }
-  };
-
-  const handleDeleteWatchlist = async (id: number) => {
-    await deleteWatchlist(id);
-    if (selectedWatchlistId === id) {
-      setSelectedWatchlistId(null);
-    }
-  };
-
-  const handleAddTickerToWatchlist = async (ticker: string): Promise<boolean> => {
-    if (!selectedWatchlistId) {
-      console.error('No watchlist selected');
-      return false;
-    }
-
-    const success = await addTickerToWatchlist(selectedWatchlistId, ticker);
-    if (success) {
-      // Refresh the selected watchlist to show new ticker
-      await fetchWatchlistById(selectedWatchlistId);
+      // Auto-select the newly created watchlist
+      await fetchWatchlists();
     }
     return success;
   };
 
-  const handleRemoveTickerFromWatchlist = async (ticker: string) => {
-    if (!selectedWatchlistId) return;
-
-    const success = await removeTickerFromWatchlist(selectedWatchlistId, ticker);
-    if (success) {
-      // Refresh the selected watchlist
-      await fetchWatchlistById(selectedWatchlistId);
+  const handleAddTicker = async (ticker: string): Promise<boolean> => {
+    if (!selectedWatchlistId) {
+      return false;
     }
+    return await addTickerToWatchlist(selectedWatchlistId, ticker);
   };
+
+  // Build stock data from watchlist + market data
+  const stockData: StockData[] = (selectedWatchlist?.tickers || []).map(ticker => {
+    const data = getSymbolData(ticker);
+    return {
+      id: ticker,
+      symbol: ticker,
+      price: data?.lastPrice || 0,
+      change: data?.change || 0,
+      totalVolume: data?.totalVol || 0,
+      changePercent: data?.ratioChange || 0,
+    };
+  });
 
   const formatNumber = (num: number) => {
     if (num >= 1000000) {
@@ -165,31 +151,34 @@ export const PriceBoardScreen: React.FC = () => {
   const renderStockItem = ({ item }: { item: StockData }) => {
     const changeColor = getChangeColor(item.change);
     
+    // Format price: divide by 1000 (e.g., 97800 → 97.80)
+    const formattedPrice = (item.price / 1000).toFixed(2);
+    
+    // Format change: divide by 1000 (e.g., 2500 → 2.50)
+    const formattedChange = item.change === 0 
+      ? '-' 
+      : item.change > 0 
+        ? `+${(item.change / 1000).toFixed(2)}` 
+        : (item.change / 1000).toFixed(2);
+    
     return (
       <View className="flex-row items-center px-4 py-4 border-b border-white/[0.03]">
         <Text className="flex-1 text-[15px] font-bold" style={{ color: changeColor }}>{item.symbol}</Text>
-        <Text className="flex-1 text-[15px] font-semibold text-right" style={{ color: changeColor }}>{item.price.toFixed(2)}</Text>
-        <Text className="flex-1 text-[14px] font-semibold text-center" style={{ color: changeColor }}>
-          {item.change === 0 ? '-' : item.change > 0 ? `+${item.change.toFixed(2)}` : item.change.toFixed(2)}
+        <Text className="flex-1 text-[15px] font-normal text-right" style={{ color: changeColor }}>{formattedPrice}</Text>
+        <Text className="flex-1 text-[14px] font-normal text-center" style={{ color: changeColor }}>
+          {formattedChange}
         </Text>
-        <Text className="flex-[1.2] text-[13px] font-medium text-right" style={{ color: Neutral.gray400 }}>{formatVolume(item.totalVolume)}</Text>
-        
-        {/* Delete button - only show in watchlist tab */}
-        {activeTab === 0 && selectedWatchlistId && (
-          <TouchableOpacity 
-            className="w-[30px] items-center justify-center ml-2"
-            onPress={() => handleRemoveTickerFromWatchlist(item.symbol)}
-          >
-            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-              <Path
-                d="M6 18L18 6M6 6l12 12"
-                stroke="#ef4444"
-                strokeWidth={2}
-                strokeLinecap="round"
-              />
-            </Svg>
-          </TouchableOpacity>
-        )}
+        <Text className="flex-[1.2] text-[13px] font-normal text-right" style={{ color: Neutral.gray400 }}>{formatVolume(item.totalVolume)}</Text>
+        <TouchableOpacity className="w-[30px] items-center justify-center ml-2">
+          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+            <Path
+              d="M6 18L18 6M6 6l12 12"
+              stroke={Neutral.gray400}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+          </Svg>
+        </TouchableOpacity>
       </View>
     );
   };
@@ -418,60 +407,38 @@ export const PriceBoardScreen: React.FC = () => {
             </ScrollView>
           </View>
 
-          {/* List Selector and Add Button - Only show for Watchlist tab */}
-          {activeTab === 0 && (
-            <View className="flex-row items-center justify-between px-4 py-4">
-              <TouchableOpacity 
-                className="flex-1 flex-row items-center bg-white/[0.05] rounded-lg px-4 py-3 mr-3 border border-white/[0.08]"
-                onPress={() => setShowWatchlistPicker(true)}
-                disabled={watchlists.length === 0}
+          {/* List Selector and Add Button */}
+          <View className="flex-row items-center justify-between px-4 py-4">
+            <TouchableOpacity 
+              className="flex-1 flex-row items-center bg-white/[0.05] rounded-lg px-4 py-3 mr-3 border border-white/[0.08]"
+              onPress={() => setShowWatchlistPicker(true)}
+            >
+              <Text className="flex-1 text-[15px] font-medium text-white">{selectedWatchlistName}</Text>
+              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M6 9l6 6 6-6"
+                  stroke={Neutral.gray300}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              className="rounded-lg overflow-hidden"
+              onPress={() => setShowAddTickerModal(true)}
+              disabled={!selectedWatchlistId}
+            >
+              <LinearGradient
+                colors={['#16a34a', '#14b8a6']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                className="px-6 py-3"
               >
-                <Text className="flex-1 text-[15px] font-medium text-white">
-                  {selectedWatchlistId && watchlists.find(w => w.id === selectedWatchlistId)?.name || 'Chọn danh mục'}
-                </Text>
-                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-                  <Path
-                    d="M6 9l6 6 6-6"
-                    stroke={Neutral.gray300}
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </Svg>
-              </TouchableOpacity>
-              
-              {/* Show "Thêm mã" if watchlist is selected, otherwise "Tạo mới" */}
-              {selectedWatchlistId ? (
-                <TouchableOpacity 
-                  className="rounded-lg overflow-hidden"
-                  onPress={() => setShowAddTickerModal(true)}
-                >
-                  <LinearGradient
-                    colors={['#16a34a', '#14b8a6']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    className="px-6 py-3"
-                  >
-                    <Text className="text-[15px] font-semibold text-white">Thêm mã</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity 
-                  className="rounded-lg overflow-hidden"
-                  onPress={() => setShowCreateWatchlist(true)}
-                >
-                  <LinearGradient
-                    colors={['#16a34a', '#14b8a6']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    className="px-6 py-3"
-                  >
-                    <Text className="text-[15px] font-semibold text-white">Tạo mới</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
+                <Text className="text-[15px] font-semibold text-white">Thêm mã</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
 
           {/* Stock Table Header */}
           <View className="flex-row items-center px-4 py-3 bg-white/[0.02] border-b border-white/[0.05]">
@@ -483,73 +450,23 @@ export const PriceBoardScreen: React.FC = () => {
           </View>
 
           {/* Stock List */}
-          {activeTab === 0 ? (
-            // Watchlist tab content
-            watchlistLoading ? (
-              <View className="flex-1 items-center justify-center">
-                <ActivityIndicator size="large" color={Primary[400]} />
-                <Text className="text-gray-400 mt-4">Đang tải...</Text>
-              </View>
-            ) : watchlists.length === 0 ? (
-              <View className="flex-1 items-center justify-center px-6">
-                <View className="w-24 h-24 rounded-full bg-white/[0.05] items-center justify-center mb-6">
-                  <Svg width={48} height={48} viewBox="0 0 24 24" fill="none">
-                    <Path
-                      d="M9 11H3v2h6v-2zm0 4H3v2h6v-2zm0-8H3v2h6V7zm0 12H3v2h6v-2zm2-8v6c0 1.1.9 2 2 2h9l-5-5 1.41-1.41L21.18 15H21V5c0-1.1-.9-2-2-2H5.82l2 2H19v10h-6c-1.1 0-2 .9-2 2v2H5V5h.18l2 2z"
-                      fill={Neutral.gray400}
-                    />
-                  </Svg>
-                </View>
-                <Text className="text-xl font-bold text-white mb-2">Chưa có danh mục</Text>
-                <Text className="text-center text-gray-400 mb-6">Tạo danh mục đầu tiên để theo dõi cổ phiếu yêu thích</Text>
-                <TouchableOpacity 
-                  className="overflow-hidden rounded-xl"
-                  onPress={() => setShowCreateWatchlist(true)}
-                >
-                  <LinearGradient
-                    colors={['#16a34a', '#14b8a6']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    className="px-8 py-4"
-                  >
-                    <Text className="text-[16px] font-semibold text-white">Tạo danh mục mới</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-              </View>
-            ) : selectedWatchlist && selectedWatchlist.tickers.length > 0 ? (
-              <FlatList
-                data={selectedWatchlist.tickers.map((ticker, index) => ({
-                  id: `${ticker}-${index}`,
-                  symbol: ticker,
-                  price: 0, // TODO: Get real-time price from API
-                  change: 0,
-                  totalVolume: 0,
-                  changePercent: 0,
-                }))}
-                renderItem={renderStockItem}
-                keyExtractor={item => item.id}
-                className="flex-1"
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ paddingBottom: 100 }}
-              />
-            ) : (
-              <View className="flex-1 items-center justify-center px-6">
-                <View className="w-20 h-20 rounded-full bg-white/[0.05] items-center justify-center mb-4">
-                  <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
-                    <Path
-                      d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"
-                      fill={Neutral.gray400}
-                    />
-                  </Svg>
-                </View>
-                <Text className="text-lg font-semibold text-white mb-2">Danh mục trống</Text>
-                <Text className="text-center text-gray-400">Thêm mã cổ phiếu vào danh mục này</Text>
-              </View>
-            )
+          {isLoading ? (
+            <View className="flex-1 items-center justify-center py-20">
+              <ActivityIndicator size="large" color={Primary[500]} />
+              <Text className="text-gray-400 mt-4">Đang tải danh mục...</Text>
+            </View>
+          ) : stockData.length === 0 ? (
+            <View className="flex-1 items-center justify-center py-20">
+              <Svg width={60} height={60} viewBox="0 0 24 24" fill="none">
+                <Circle cx="12" cy="12" r="10" stroke={Neutral.gray600} strokeWidth="2" />
+                <Path d="M8 12h8M12 8v8" stroke={Neutral.gray600} strokeWidth="2" strokeLinecap="round" />
+              </Svg>
+              <Text className="text-gray-300 text-[16px] font-semibold mt-4">Danh mục trống</Text>
+              <Text className="text-gray-500 text-[14px] mt-2">Bấm "Thêm mã" để thêm cổ phiếu</Text>
+            </View>
           ) : (
-            // Other tabs (Market, Derivatives, etc.)
             <FlatList
-              data={MOCK_STOCKS}
+              data={stockData}
               renderItem={renderStockItem}
               keyExtractor={item => item.id}
               className="flex-1"
@@ -557,155 +474,120 @@ export const PriceBoardScreen: React.FC = () => {
               contentContainerStyle={{ paddingBottom: 100 }}
             />
           )}
-        </LinearGradient>
 
-        {/* Watchlist Picker Modal */}
-        <Modal
-          visible={showWatchlistPicker}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setShowWatchlistPicker(false)}
-        >
-          <TouchableOpacity 
-            activeOpacity={1}
-            onPress={() => setShowWatchlistPicker(false)}
-            className="flex-1 bg-black/70 justify-end"
+          {/* Watchlist Picker Modal */}
+          <Modal
+            visible={showWatchlistPicker}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setShowWatchlistPicker(false)}
           >
-            <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()}>
-              <View className="bg-[#1a1a1a] rounded-t-3xl pt-2 pb-8">
-                {/* Handle bar */}
-                <View className="w-12 h-1.5 bg-white/[0.15] rounded-full self-center mb-4" />
-                
-                <Text className="text-xl font-bold text-white px-6 mb-4">Chọn danh mục</Text>
-                
-                <ScrollView className="max-h-96">
-                  {watchlists.map((watchlist) => (
-                    <TouchableOpacity
-                      key={watchlist.id}
-                      onPress={() => handleSelectWatchlist(watchlist.id)}
-                      className={`px-6 py-4 border-b border-white/[0.05] ${selectedWatchlistId === watchlist.id ? 'bg-white/[0.05]' : ''}`}
-                    >
-                      <View className="flex-row items-center justify-between">
-                        <View className="flex-1">
-                          <Text className="text-white text-[16px] font-semibold mb-1">{watchlist.name}</Text>
-                          <Text className="text-gray-400 text-[13px]">{watchlist.tickerCount} mã</Text>
-                        </View>
-                        {selectedWatchlistId === watchlist.id && (
-                          <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-                            <Path
-                              d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"
-                              fill={Primary[400]}
-                            />
-                          </Svg>
-                        )}
-                      </View>
-                    </TouchableOpacity>
-                  ))}
-                  
-                  {/* Create New Watchlist Button */}
-                  <TouchableOpacity
-                    onPress={() => {
-                      setShowWatchlistPicker(false);
-                      setShowCreateWatchlist(true);
-                    }}
-                    className="px-6 py-4 border-t border-white/[0.1] mt-2"
-                  >
-                    <View className="flex-row items-center">
-                      <View className="w-10 h-10 rounded-full bg-white/[0.08] items-center justify-center mr-3">
+            <TouchableOpacity 
+              className="flex-1 bg-black/50"
+              activeOpacity={1}
+              onPress={() => setShowWatchlistPicker(false)}
+            >
+              <View className="flex-1 justify-end">
+                <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()}>
+                  <View className="bg-[#1a1a1a] rounded-t-3xl border-t border-white/[0.1]">
+                    {/* Header */}
+                    <View className="flex-row items-center justify-between px-6 py-4 border-b border-white/[0.05]">
+                      <Text className="text-white text-[18px] font-bold">Chọn danh mục</Text>
+                      <TouchableOpacity onPress={() => setShowWatchlistPicker(false)}>
                         <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
                           <Path
-                            d="M12 5v14m-7-7h14"
-                            stroke={Primary[400]}
+                            d="M18 6L6 18M6 6l12 12"
+                            stroke={Neutral.gray400}
                             strokeWidth="2"
                             strokeLinecap="round"
                           />
                         </Svg>
-                      </View>
-                      <Text className="text-[16px] font-semibold" style={{ color: Primary[400] }}>
-                        Tạo danh mục mới
-                      </Text>
+                      </TouchableOpacity>
                     </View>
-                  </TouchableOpacity>
-                </ScrollView>
-              </View>
-            </TouchableOpacity>
-          </TouchableOpacity>
-        </Modal>
-
-        {/* Create Watchlist Modal */}
-        <Modal
-          visible={showCreateWatchlist}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setShowCreateWatchlist(false)}
-        >
-          <TouchableOpacity 
-            activeOpacity={1}
-            onPress={() => setShowCreateWatchlist(false)}
-            className="flex-1 bg-black/70 justify-center items-center px-6"
-          >
-            <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()} className="w-full">
-              <View className="bg-[#1a1a1a] rounded-2xl p-6 border border-white/[0.1]">
-                <Text className="text-xl font-bold text-white mb-6">Tạo danh mục mới</Text>
-                
-                <View className="mb-6">
-                  <Text className="text-gray-400 text-[14px] mb-2">Tên danh mục</Text>
-                  <View className="bg-white/[0.08] rounded-xl px-4 py-3 border border-white/[0.1]">
-                    <TextInput
-                      value={newWatchlistName}
-                      onChangeText={setNewWatchlistName}
-                      placeholder="VD: Danh mục cổ phiếu yêu thích"
-                      placeholderTextColor={Neutral.gray500}
-                      className="text-white text-[15px]"
-                      style={{ color: '#ffffff' }}
-                      autoFocus
-                    />
-                  </View>
-                </View>
-
-                <View className="flex-row gap-3">
-                  <TouchableOpacity 
-                    onPress={() => {
-                      setShowCreateWatchlist(false);
-                      setNewWatchlistName('');
-                    }}
-                    className="flex-1 bg-white/[0.08] rounded-xl py-3.5 border border-white/[0.1]"
-                    disabled={isCreating}
-                  >
-                    <Text className="text-white text-center font-semibold text-[15px]">Hủy</Text>
-                  </TouchableOpacity>
-                  
-                  <TouchableOpacity 
-                    onPress={handleCreateWatchlist}
-                    className="flex-1 overflow-hidden rounded-xl"
-                    disabled={!newWatchlistName.trim() || isCreating}
-                  >
-                    <LinearGradient
-                      colors={newWatchlistName.trim() && !isCreating ? ['#16a34a', '#14b8a6'] : ['#374151', '#4b5563']}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
-                      className="py-3.5"
+                    
+                    {/* Create New Watchlist Button */}
+                    <TouchableOpacity
+                      className="mx-6 mt-4 mb-2 overflow-hidden rounded-xl"
+                      onPress={() => {
+                        setShowWatchlistPicker(false);
+                        setShowCreateWatchlistModal(true);
+                      }}
                     >
-                      {isCreating ? (
-                        <ActivityIndicator size="small" color="#ffffff" />
-                      ) : (
-                        <Text className="text-white text-center font-semibold text-[15px]">Tạo</Text>
-                      )}
-                    </LinearGradient>
-                  </TouchableOpacity>
-                </View>
+                      <LinearGradient
+                        colors={['#16a34a', '#14b8a6']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        className="px-4 py-3.5 flex-row items-center justify-center"
+                      >
+                        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" style={{ marginRight: 8 }}>
+                          <Path
+                            d="M12 5v14m-7-7h14"
+                            stroke="#ffffff"
+                            strokeWidth={2}
+                            strokeLinecap="round"
+                          />
+                        </Svg>
+                        <Text className="text-white text-[15px] font-semibold">Tạo danh mục mới</Text>
+                      </LinearGradient>
+                    </TouchableOpacity>
+
+                    {/* Watchlist Items */}
+                    <ScrollView className="max-h-[400px]">
+                      {watchlists.map((watchlist) => (
+                        <TouchableOpacity
+                          key={watchlist.id}
+                          className="px-6 py-4 border-b border-white/[0.03]"
+                          onPress={() => {
+                            setSelectedWatchlistId(watchlist.id);
+                            fetchWatchlistById(watchlist.id);
+                            setShowWatchlistPicker(false);
+                          }}
+                        >
+                          <View className="flex-row items-center justify-between">
+                            <View className="flex-1">
+                              <Text className="text-white text-[16px] font-semibold mb-1">
+                                {watchlist.name}
+                              </Text>
+                              <Text className="text-gray-400 text-[13px]">
+                                {watchlist.tickerCount} mã
+                              </Text>
+                            </View>
+                            {selectedWatchlistId === watchlist.id && (
+                              <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+                                <Path
+                                  d="M20 6L9 17l-5-5"
+                                  stroke={Primary[500]}
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </Svg>
+                            )}
+                          </View>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                  </View>
+                </TouchableOpacity>
               </View>
             </TouchableOpacity>
-          </TouchableOpacity>
-        </Modal>
+          </Modal>
 
-        {/* Add Ticker Modal */}
-        <AddTickerModal
-          visible={showAddTickerModal}
-          onClose={() => setShowAddTickerModal(false)}
-          onAddTicker={handleAddTickerToWatchlist}
-          existingTickers={selectedWatchlist?.tickers || []}
-        />
+          {/* Add Ticker Modal */}
+          <AddTickerModal
+            visible={showAddTickerModal}
+            onClose={() => setShowAddTickerModal(false)}
+            onAddTicker={handleAddTicker}
+            existingTickers={selectedWatchlist?.tickers || []}
+          />
+
+          {/* Create Watchlist Modal */}
+          <CreateWatchlistModal
+            visible={showCreateWatchlistModal}
+            onClose={() => setShowCreateWatchlistModal(false)}
+            onCreate={handleCreateWatchlist}
+          />
+        </LinearGradient>
       </SafeAreaView>
     </>
   );
