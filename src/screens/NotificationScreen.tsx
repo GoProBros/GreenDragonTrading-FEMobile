@@ -15,11 +15,6 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Neutral, Stock, Primary } from '@/constants';
 import Svg, { Path, Circle } from 'react-native-svg';
-import { useNavigation } from '@react-navigation/native';
-import { StackNavigationProp } from '@react-navigation/stack';
-import { RootStackParamList } from '@/types';
-
-type NotificationScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Notification'>;
 
 interface Notification {
   id: string;
@@ -74,8 +69,6 @@ const MOCK_NOTIFICATIONS: Notification[] = [
 ];
 
 export const NotificationScreen: React.FC = () => {
-  const navigation = useNavigation<NotificationScreenNavigationProp>();
-
   const getIconByType = (type: string) => {
     switch (type) {
       case 'price':
@@ -148,21 +141,7 @@ export const NotificationScreen: React.FC = () => {
           className="flex-1"
         >
           {/* Header */}
-          <View className="flex-row items-center px-4 py-3 border-b border-white/[0.05]">
-            <TouchableOpacity 
-              onPress={() => navigation.goBack()}
-              className="mr-3 w-10 h-10 items-center justify-center -ml-2"
-            >
-              <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-                <Path
-                  d="M15 18l-6-6 6-6"
-                  stroke="#ffffff"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </Svg>
-            </TouchableOpacity>
+          <View className="flex-row items-center justify-between px-4 py-3 border-b border-white/[0.05]">
             <View className="flex-row items-center flex-1">
               <Text className="text-xl font-bold text-white">Thông báo</Text>
               <View className="ml-2 bg-primary-500/20 px-2 py-0.5 rounded-full">

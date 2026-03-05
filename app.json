@@ -17,6 +17,11 @@
       "package": "com.kafistock.mobile"
     },
     "web": {},
-    "plugins": []
+    "plugins": [],
+    "extra": {
+      "eas": {
+        "projectId": "7d27914c-1d7f-43ab-b830-62869ef4878b"
+      }
+    }
   }
 }

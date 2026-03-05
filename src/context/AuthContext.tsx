@@ -4,6 +4,7 @@
  */
 
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { AppState, AppStateStatus } from 'react-native';
 import authService from '../services/authService';
 import { UserDto, LoginRequest, RegisterRequest } from '../types/auth';
 
@@ -27,7 +28,21 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // Khởi tạo: kiểm tra xem user đã đăng nhập chưa
   useEffect(() => {
     checkAuthStatus();
+
+    // Listen to app state changes
+    const subscription = AppState.addEventListener('change', handleAppStateChange);
+
+    return () => {
+      subscription.remove();
+    };
   }, []);
+
+  const handleAppStateChange = async (nextAppState: AppStateStatus) => {
+    if (nextAppState === 'active') {
+      // App has come to the foreground, check auth status
+      await checkAuthStatus();
+    }
+  };
 
   const checkAuthStatus = async () => {
     try {
