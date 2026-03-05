@@ -1,15 +1,13 @@
 import React from 'react';
 import { View, StyleSheet, Platform, TouchableOpacity, Dimensions } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { createStackNavigator } from '@react-navigation/stack';
-import { PriceBoardScreen, AIScreen, GroupHubScreen, DashboardScreen, NewsDetailScreen } from '@/screens';
+import { PriceBoardScreen, AIScreen, GroupHubScreen, MoreScreen } from '@/screens';
 import { MainTabParamList } from '@/types';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Rect, G, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 import { Primary } from '@/constants';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
-const DashboardStack = createStackNavigator();
 
 const { width } = Dimensions.get('window');
 
@@ -126,12 +124,12 @@ const CustomTabBar = ({ state, descriptors, navigation }: any) => {
             };
 
             // Special handling for center button (AI), Dashboard, and GroupHub
-            if (route.name === 'AI' || route.name === 'Dashboard' || route.name === 'GroupHub') {
-              const isAI = route.name === 'AI';
+            if (route.name === 'AddModule' || route.name === 'Dashboard' || route.name === 'GroupHub') {
+              const isAI = route.name === 'AddModule';
               const isDashboard = route.name === 'Dashboard';
               const isGroupHub = route.name === 'GroupHub';
               
-              let gradientColors: [string, string];
+              let gradientColors: string[];
               let IconComponent: React.ComponentType<{ focused: boolean; size: number }>;
               let BackgroundComponent: React.ComponentType | null = null;
               let backgroundSize = 44;
@@ -235,16 +233,6 @@ const CustomTabBar = ({ state, descriptors, navigation }: any) => {
   );
 };
 
-// Dashboard Stack Navigator to handle NewsDetail
-const DashboardStackNavigator: React.FC = () => {
-  return (
-    <DashboardStack.Navigator screenOptions={{ headerShown: false }}>
-      <DashboardStack.Screen name="DashboardMain" component={DashboardScreen} />
-      <DashboardStack.Screen name="NewsDetail" component={NewsDetailScreen} />
-    </DashboardStack.Navigator>
-  );
-};
-
 export const MainNavigator: React.FC = () => {
   return (
     <Tab.Navigator
@@ -261,7 +249,7 @@ export const MainNavigator: React.FC = () => {
         }}
       />
       <Tab.Screen
-        name="AI"
+        name="AddModule"
         component={AIScreen}
         options={{
           tabBarLabel: 'AI',
@@ -276,7 +264,7 @@ export const MainNavigator: React.FC = () => {
       />
       <Tab.Screen
         name="Dashboard"
-        component={DashboardStackNavigator}
+        component={MoreScreen}
         options={{
           tabBarLabel: 'Dashboard',
         }}

@@ -22,6 +22,9 @@ export type RootStackParamList = {
   UserProfile: undefined;
   AddModule: undefined;
   News: undefined;
+  StockDetail: {
+    ticker: string;
+  };
   NewsDetail: {
     newsItem: {
       id: string;
