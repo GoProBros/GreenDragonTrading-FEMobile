@@ -81,7 +81,7 @@ const CandleTooltip: React.FC<{
   return (
     <View style={{
       borderRadius: 10, padding: 10, marginBottom: 6,
-      backgroundColor: '#101828',
+      backgroundColor: '#0d0d0d',
       borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
       flexDirection: 'row', alignItems: 'center',
     }}>
@@ -441,7 +441,7 @@ export const VNStockChartModule: React.FC = () => {
         {/* Dropdown */}
         {showDropdown && searchResults.length > 0 && (
           <View style={{
-            backgroundColor: '#141c2b', borderRadius: 10,
+            backgroundColor: '#0d0d0d', borderRadius: 10,
             borderWidth: 1, borderColor: 'rgba(74,222,128,0.15)',
             maxHeight: 180, overflow: 'hidden',
           }}>
