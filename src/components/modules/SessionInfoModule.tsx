@@ -1,237 +1,291 @@
 /**
- * SessionInfoModule - Module thông tin phiên giao dịch
- * Hiển thị 3 bước giá, tỷ lệ mua/bán, và thông tin NN
+ * SessionInfoModule — 3 Bước Giá (Price Depth)
+ * Ask x3 / separator / Bid x3, footer: Tổng KL + NN pill
+ * Real-time via MarketDataContext (SignalR)
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
+  View, Text, TextInput, TouchableOpacity,
+  ActivityIndicator, FlatList, Keyboard, Platform,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Primary, Neutral, Stock } from '@/constants';
+import { useMarketData } from '@/context';
+import symbolService from '@/services/symbolService';
+import { SimpleSymbolDto } from '@/types/symbol';
+import { MarketSymbolDto } from '@/types/marketData';
 
-interface PriceLevel {
-  price: number;
-  volume: number;
-  change: number;
-  changePercent: number;
-  type: 'buy' | 'sell' | 'reference';
+/* ─── Helpers ─── */
+function fmtPrice(raw: number): string {
+  if (!raw) return '—';
+  return (raw / 1000).toFixed(2);
 }
 
-interface SessionInfoModuleProps {
-  symbol?: string;
+function fmtVol(v: number): string {
+  if (v === undefined || v === null || v === 0) return '—';
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(2)}tr`;
+  if (v >= 1_000)     return `${(v / 1_000).toFixed(1)}K`;
+  return String(v);
 }
 
-export const SessionInfoModule: React.FC<SessionInfoModuleProps> = ({ symbol = 'VCB' }) => {
-  const [showTotal, setShowTotal] = useState(true);
+function getPriceColor(price: number, ref: number, ceiling: number, floor: number): string {
+  if (!price)                               return Neutral.gray500;
+  if (ceiling > 0 && price >= ceiling)      return '#d97bff'; // trần - tím
+  if (floor   > 0 && price <= floor)        return '#00c8f8'; // sàn - cyan
+  if (price > ref) return Stock.increase;                     // xanh
+  if (price < ref) return Stock.decrease;                     // đỏ
+  return Stock.reference;                                     // vàng
+}
 
-  // Sample data for price levels - 10 orders
-  const priceLevels: PriceLevel[] = [
-    { price: 13.35, volume: 500, change: 0.25, changePercent: 1.91, type: 'buy' },
-    { price: 13.30, volume: 400, change: 0.20, changePercent: 1.53, type: 'buy' },
-    { price: 13.25, volume: 300, change: 0.15, changePercent: 1.15, type: 'buy' },
-    { price: 13.20, volume: 200, change: 0.10, changePercent: 0.76, type: 'buy' },
-    { price: 13.15, volume: 100, change: 0.05, changePercent: 0.38, type: 'buy' },
-    { price: 13.10, volume: 150, change: 0, changePercent: 0, type: 'reference' },
-    { price: 13.05, volume: 250, change: -0.05, changePercent: -0.38, type: 'sell' },
-    { price: 13.00, volume: 350, change: -0.10, changePercent: -0.76, type: 'sell' },
-    { price: 12.95, volume: 450, change: -0.15, changePercent: -1.15, type: 'sell' },
-    { price: 12.90, volume: 550, change: -0.20, changePercent: -1.53, type: 'sell' },
-  ];
+const MODULE_PADDING = 14;
 
-  const maxVolume = Math.max(...priceLevels.map(level => level.volume));
-  const bullRatio = 20;
-  const bearRatio = 80;
+/* ─── Component ─── */
+export const SessionInfoModule: React.FC = () => {
+  const { subscribeToSymbols, unsubscribeFromSymbols, getSymbolData, isConnected } = useMarketData();
 
-  const toggleMode = () => {
-    setShowTotal(!showTotal);
+  const [ticker, setTicker]           = useState('FPT');
+  const [inputText, setInputText]     = useState('FPT');
+  const [searchResults, setSearchResults] = useState<SimpleSymbolDto[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
+
+  const prevTickerRef    = useRef('');
+  const searchTimerRef   = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /* ── Subscribe / unsubscribe on ticker change ── */
+  useEffect(() => {
+    const prev = prevTickerRef.current;
+    if (prev && prev !== ticker) unsubscribeFromSymbols([prev]);
+    prevTickerRef.current = ticker;
+    subscribeToSymbols([ticker]);
+  }, [ticker]);
+
+  /* ── Live data ── */
+  const d = getSymbolData(ticker);
+  const ref     = d?.referencePrice ?? 0;
+  const ceiling = d?.ceilingPrice   ?? 0;
+  const floor   = d?.floorPrice     ?? 0;
+  const totalVol = d?.totalVol ?? 0;
+  const fBuyVol  = d?.fBuyVol  ?? 0;
+  const fSellVol = d?.fSellVol ?? 0;
+  const fTrade   = fBuyVol + fSellVol;
+  const fBuyPct  = fTrade > 0 ? ((fBuyVol  / fTrade) * 100).toFixed(1) : '—';
+  const fSellPct = fTrade > 0 ? ((fSellVol / fTrade) * 100).toFixed(1) : '—';
+
+  type PriceRow = { price: number; vol: number; isBid: boolean };
+  const levels: PriceRow[] = d ? [
+    { price: d.askPrice3, vol: d.askVol3, isBid: false },
+    { price: d.askPrice2, vol: d.askVol2, isBid: false },
+    { price: d.askPrice1, vol: d.askVol1, isBid: false },
+    { price: d.bidPrice1, vol: d.bidVol1, isBid: true  },
+    { price: d.bidPrice2, vol: d.bidVol2, isBid: true  },
+    { price: d.bidPrice3, vol: d.bidVol3, isBid: true  },
+  ] : [];
+
+  /* ── Symbol search ── */
+  const handleSearchInput = (text: string) => {
+    const upper = text.toUpperCase();
+    setInputText(upper);
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    if (!upper.trim()) { setShowDropdown(false); return; }
+    searchTimerRef.current = setTimeout(async () => {
+      setIsSearching(true);
+      try {
+        const res = await symbolService.searchSymbols({ searchTerm: upper, pageSize: 8 });
+        if (res.isSuccess && res.data?.items) {
+          setSearchResults(res.data.items);
+          setShowDropdown(true);
+        }
+      } catch { /* ignore */ } finally {
+        setIsSearching(false);
+      }
+    }, 300);
   };
 
-  const BullIcon = () => (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="#282832">
-      <Path d="M12 2L15 8H9L12 2Z M8 10H16L18 16H6L8 10Z M6 18H18V20H6V18Z" />
-    </Svg>
-  );
+  const selectTicker = useCallback((t: string) => {
+    const upper = t.toUpperCase();
+    setTicker(upper);
+    setInputText(upper);
+    setShowDropdown(false);
+    Keyboard.dismiss();
+  }, []);
 
-  const BearIcon = () => (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="#282832">
-      <Path d="M12 22L9 16H15L12 22Z M16 14H8L6 8H18L16 14Z M18 6H6V4H18V6Z" />
-    </Svg>
-  );
-
-  const SwapIcon = () => (
-    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-      <Path d="M17 1L21 5L17 9" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M3 11V9a4 4 0 0 1 4-4h14" stroke="white" strokeWidth="2" strokeLinecap="round" />
-      <Path d="M7 23L3 19L7 15" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M21 13v2a4 4 0 0 1-4 4H3" stroke="white" strokeWidth="2" strokeLinecap="round" />
-    </Svg>
-  );
-
+  /* ── Render ── */
   return (
-    <View className="bg-[#282832] rounded-lg overflow-hidden" style={{ height: 500 }}>
-      {/* Header Badge with Symbol */}
-      <View className="items-center pt-3 pb-2 relative">
-        {/* Symbol at top left */}
-        <View className="absolute left-3 top-3">
-          <LinearGradient
-            colors={['#16a34a', '#14b8a6']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            className="px-3 py-1 rounded-full"
-          >
-            <Text className="text-[#282832] font-bold text-xs">{symbol}</Text>
-          </LinearGradient>
-        </View>
+    <View style={{ borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' }}>
 
-        {/* Center Badge */}
-        <LinearGradient
-          colors={['#16a34a', '#14b8a6']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          className="px-6 py-1.5 rounded-full"
-          style={{
-            shadowColor: '#34C85E',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.3,
-            shadowRadius: 8,
-            elevation: 8,
-          }}
-        >
-          <Text className="text-[#282832] font-bold text-base">📊 3 Bước Giá</Text>
-        </LinearGradient>
+      {/* ── Badge title ── */}
+      <View style={{ alignItems: 'center', paddingTop: 12, paddingBottom: 8 }}>
+        <View style={{
+          backgroundColor: Stock.increase,
+          paddingHorizontal: 20, paddingVertical: 4,
+          borderRadius: 20,
+        }}>
+          <Text style={{ color: '#000', fontWeight: '800', fontSize: 13, letterSpacing: 0.5 }}>
+            3 Bước Giá
+          </Text>
+        </View>
       </View>
 
-      {/* Bull/Bear Ratio Bar */}
-      <View className="px-4 py-3">
-        <TouchableOpacity
-          onPress={toggleMode}
-          activeOpacity={0.8}
-          className="relative overflow-hidden rounded-full"
-          style={{ height: 28 }}
-        >
-          {/* Background */}
-          <View className="absolute inset-0 bg-gray-700" />
-
-          {/* Bull Section */}
-          <View
-            className="absolute left-0 top-0 bottom-0 items-center justify-center"
-            style={{ width: `${bullRatio}%`, backgroundColor: '#34C85E' }}
-          >
-            <BullIcon />
-          </View>
-
-          {/* Bear Section */}
-          <View
-            className="absolute right-0 top-0 bottom-0 items-center justify-center bg-red-500"
-            style={{ width: `${bearRatio}%` }}
-          >
-            <BearIcon />
-          </View>
-
-          {/* Toggle Icon */}
-          <View className="absolute inset-0 items-center justify-center">
-            <View className="bg-black/20 rounded-full p-1">
-              <SwapIcon />
+      {/* ── Search ── */}
+      <View style={{ paddingHorizontal: MODULE_PADDING, paddingBottom: 10 }}>
+        <View style={{
+          flexDirection: 'row', alignItems: 'center',
+          backgroundColor: 'rgba(255,255,255,0.07)',
+          borderRadius: 10, borderWidth: 1, borderColor: Primary[500] + '55',
+          paddingHorizontal: 12,
+          paddingVertical: Platform.OS === 'ios' ? 9 : 5,
+          gap: 6,
+        }}>
+          <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+            <Path d="M21 21l-4.35-4.35M17 11A6 6 0 111 11a6 6 0 0116 0z"
+              stroke={Neutral.gray500} strokeWidth={2} strokeLinecap="round" />
+          </Svg>
+          <TextInput
+            value={inputText}
+            onChangeText={handleSearchInput}
+            onSubmitEditing={() => { const t = inputText.trim(); if (t) selectTicker(t); }}
+            placeholder="Nhập mã CK…"
+            placeholderTextColor={Neutral.gray600}
+            autoCapitalize="characters"
+            returnKeyType="search"
+            style={{ flex: 1, color: '#fff', fontSize: 14, fontWeight: '700', letterSpacing: 0.5 }}
+          />
+          {isSearching && <ActivityIndicator size="small" color={Primary[400]} />}
+          {!isSearching && inputText.length > 0 && (
+            <View style={{
+              backgroundColor: Primary[500] + '22', borderRadius: 6,
+              paddingHorizontal: 8, paddingVertical: 2,
+              borderWidth: 1, borderColor: Primary[500] + '55',
+            }}>
+              <Text style={{ color: Primary[400], fontSize: 11, fontWeight: '700' }}>
+                {isConnected ? 'Live' : 'Offline'}
+              </Text>
             </View>
+          )}
+        </View>
+
+        {/* Dropdown */}
+        {showDropdown && searchResults.length > 0 && (
+          <View style={{
+            backgroundColor: '#0d0d0d', borderRadius: 10,
+            borderWidth: 1, borderColor: 'rgba(74,222,128,0.15)',
+            maxHeight: 160, overflow: 'hidden', marginTop: 4,
+          }}>
+            <FlatList
+              data={searchResults}
+              keyExtractor={item => item.ticker}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  onPress={() => selectTicker(item.ticker)}
+                  style={{
+                    flexDirection: 'row', alignItems: 'center',
+                    paddingHorizontal: 12, paddingVertical: 9,
+                    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)',
+                  }}
+                >
+                  <Text style={{ color: Stock.increase, fontWeight: '700', fontSize: 13, width: 48 }}>
+                    {item.ticker}
+                  </Text>
+                  <Text style={{ color: Neutral.gray400, fontSize: 11, flex: 1 }} numberOfLines={1}>
+                    {item.viCompanyName ?? item.enCompanyName ?? ''}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            />
           </View>
-        </TouchableOpacity>
+        )}
       </View>
 
-      {/* Price Levels Table */}
-      <ScrollView className="flex-1 px-4" showsVerticalScrollIndicator={false}>
-        <View className="space-y-1">
-          {priceLevels.map((level, index) => {
-            const widthPercent = (level.volume / maxVolume) * 100;
-            const isGreen = level.type === 'buy';
-            const isRed = level.type === 'sell';
-            const isReference = level.type === 'reference';
-            const textColor = isGreen ? 'text-green-500' : isRed ? 'text-red-500' : 'text-red-500';
+      {/* ── Column headers ── */}
+      <View style={{
+        flexDirection: 'row', paddingHorizontal: MODULE_PADDING,
+        paddingBottom: 4,
+        borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)',
+      }}>
+        <Text style={{ width: 58, fontSize: 10, color: Neutral.gray500, fontWeight: '600', textTransform: 'uppercase' }}>Giá</Text>
+        <Text style={{ flex: 1, fontSize: 10, color: Neutral.gray500, fontWeight: '600', textTransform: 'uppercase', textAlign: 'right' }}>KL Chờ</Text>
+        <Text style={{ width: 52, fontSize: 10, color: Neutral.gray500, fontWeight: '600', textTransform: 'uppercase', textAlign: 'right' }}>+/-</Text>
+        <Text style={{ width: 52, fontSize: 10, color: Neutral.gray500, fontWeight: '600', textTransform: 'uppercase', textAlign: 'right' }}>%</Text>
+      </View>
 
-            return (
-              <View
-                key={index}
-                className={`relative overflow-hidden rounded-lg ${
-                  isReference ? 'bg-red-900/40' : 'bg-gray-700'
-                }`}
-                style={{ height: 32 }}
-              >
-                {/* Volume Background Bar */}
-                {!isReference && (
-                  <View
-                    className={`absolute left-12 top-0 bottom-0 ${
-                      isGreen ? 'bg-green-600/30' : 'bg-red-600/30'
-                    }`}
-                    style={{ width: `${widthPercent}%` }}
-                  />
-                )}
+      {/* ── Price rows ── */}
+      <View style={{ paddingHorizontal: MODULE_PADDING, paddingTop: 2, paddingBottom: 4 }}>
+        {levels.length === 0 ? (
+          <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+            <Text style={{ color: Neutral.gray500, fontSize: 12 }}>
+              {isConnected ? `Chờ dữ liệu ${ticker}…` : 'Đang kết nối…'}
+            </Text>
+          </View>
+        ) : levels.map((lv, idx) => {
+          if (!lv.price && !lv.vol) return null;
 
-                {/* Content Row */}
-                <View className="flex-row px-2" style={{ height: 32, alignItems: 'center' }}>
-                  {/* Price */}
-                  <Text 
-                    className={`w-12 text-center font-semibold ${textColor}`}
-                    style={{ lineHeight: 32 }}
-                  >
-                    {level.price.toFixed(2)}
-                  </Text>
+          const isSep = idx === 3; // separator before bid rows
+          const pct   = ref > 0 ? ((lv.price - ref) / ref * 100) : 0;
+          const chg   = ref > 0 ? ((lv.price - ref) / 1000)      : 0;
+          const color = getPriceColor(lv.price, ref, ceiling, floor);
+          const chgColor = pct >= 0 ? Stock.increase : Stock.decrease;
 
-                  {/* Volume */}
-                  <Text 
-                    className={`flex-1 text-left px-2 ${textColor}`}
-                    style={{ lineHeight: 32 }}
-                  >
-                    {level.volume}
-                  </Text>
-
-                  {/* Change */}
-                  <Text 
-                    className={`w-12 text-center ${textColor}`}
-                    style={{ lineHeight: 32 }}
-                  >
-                    {level.change > 0 ? '+' : ''}
-                    {level.change.toFixed(2)}
-                  </Text>
-
-                  {/* Change Percent */}
-                  <Text 
-                    className={`w-16 text-center font-semibold ${textColor}`}
-                    style={{ lineHeight: 32 }}
-                  >
-                    {level.changePercent > 0 ? '+' : ''}
-                    {level.changePercent.toFixed(2)}%
-                  </Text>
-                </View>
+          return (
+            <React.Fragment key={idx}>
+              {isSep && (
+                <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.08)', marginVertical: 2 }} />
+              )}
+              <View style={{
+                flexDirection: 'row', alignItems: 'center',
+                paddingVertical: 5,
+                borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.03)',
+              }}>
+                <Text style={{ width: 58, fontSize: 13, fontWeight: '700', color, fontVariant: ['tabular-nums'] }}>
+                  {fmtPrice(lv.price)}
+                </Text>
+                <Text style={{ flex: 1, fontSize: 12, color: '#e5e7eb', textAlign: 'right', fontVariant: ['tabular-nums'] }}>
+                  {fmtVol(lv.vol)}
+                </Text>
+                <Text style={{ width: 52, fontSize: 11, color: chgColor, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
+                  {ref > 0 ? `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}` : ''}
+                </Text>
+                <Text style={{ width: 52, fontSize: 11, fontWeight: '600', color: chgColor, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
+                  {ref > 0 ? `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%` : ''}
+                </Text>
               </View>
-            );
-          })}
+            </React.Fragment>
+          );
+        })}
+      </View>
+
+      {/* ── Footer ── */}
+      <View style={{
+        borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)',
+        paddingHorizontal: MODULE_PADDING, paddingTop: 10, paddingBottom: 14,
+        gap: 8,
+      }}>
+        {/* Tổng KL */}
+        <View style={{ alignItems: 'center' }}>
+          <Text style={{ color: Neutral.gray500, fontSize: 9, textTransform: 'uppercase', letterSpacing: 0.5 }}>Tổng KL</Text>
+          <Text style={{ color: '#e5e7eb', fontSize: 13, fontWeight: '700', marginTop: 1 }}>
+            {fmtVol(totalVol)}
+          </Text>
         </View>
-      </ScrollView>
 
-      {/* Foreign Investor Section */}
-      <View className="px-4 py-3 border-t border-white/[0.05]">
-        <View className="bg-gray-700 rounded-full flex-row items-center justify-between px-3 py-2">
-          <View className="flex-row items-center">
-            <Text className="text-white text-xs mr-1">NN Mua</Text>
-            <Text className="text-green-500 font-semibold text-xs">0.0%</Text>
-          </View>
-
-          <LinearGradient
-            colors={['#16a34a', '#14b8a6']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            className="px-3 py-1 rounded-full"
-          >
-            <Text className="text-[#282832] font-semibold text-xs">300</Text>
-          </LinearGradient>
-
-          <View className="flex-row items-center">
-            <Text className="text-red-500 font-semibold text-xs">0.0%</Text>
-            <Text className="text-white text-xs ml-1">NN Bán</Text>
-          </View>
+        {/* NN Mua / NN Bán pill */}
+        <View style={{
+          flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+          backgroundColor: 'rgba(255,255,255,0.06)',
+          borderRadius: 20, paddingHorizontal: 14, paddingVertical: 7,
+          borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
+        }}>
+          <Text style={{ fontSize: 12 }}>
+            <Text style={{ color: Neutral.gray500 }}>NN Mua </Text>
+            <Text style={{ color: Stock.increase, fontWeight: '700' }}>{fBuyPct}%</Text>
+          </Text>
+          <Text style={{ color: Neutral.gray500, fontSize: 11, fontWeight: '500' }}>Ngoại</Text>
+          <Text style={{ fontSize: 12 }}>
+            <Text style={{ color: Stock.decrease, fontWeight: '700' }}>{fSellPct}%</Text>
+            <Text style={{ color: Neutral.gray500 }}> NN Bán</Text>
+          </Text>
         </View>
       </View>
     </View>
