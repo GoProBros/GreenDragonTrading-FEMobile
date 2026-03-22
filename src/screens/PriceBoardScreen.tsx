@@ -3,7 +3,7 @@
  * Hiển thị danh sách cổ phiếu với giá và biến động
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -14,13 +14,15 @@ import {
   FlatList,
   TextInput,
   Animated,
+  ActivityIndicator,
+  Modal,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stock, Neutral, Primary } from '@/constants';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
-import { useWatchlist } from '@/context';
+import { useWatchlist, useMarketData } from '@/context';
 import { AddTickerModal } from '@/components/modals/AddTickerModal';
 
 interface StockData {
@@ -60,6 +62,8 @@ export const PriceBoardScreen: React.FC = () => {
     addTickerToWatchlist,
     removeTickerFromWatchlist,
   } = useWatchlist();
+
+  const { subscribeToSymbols, unsubscribeFromSymbols, getSymbolData } = useMarketData();
   
   const [activeTab, setActiveTab] = useState(0);
   const [selectedWatchlistId, setSelectedWatchlistId] = useState<number | null>(null);
@@ -79,6 +83,18 @@ export const PriceBoardScreen: React.FC = () => {
       fetchWatchlistById(firstWatchlistId);
     }
   }, [watchlists]);
+
+  // Subscribe to SignalR when selected watchlist tickers change
+  useEffect(() => {
+    if (!selectedWatchlist?.tickers?.length) return;
+
+    const tickers = selectedWatchlist.tickers.map(t => t.toUpperCase());
+    subscribeToSymbols(tickers);
+
+    return () => {
+      unsubscribeFromSymbols(tickers);
+    };
+  }, [selectedWatchlist?.tickers]);
 
   const handleSelectWatchlist = (id: number) => {
     setSelectedWatchlistId(id);
@@ -133,13 +149,18 @@ export const PriceBoardScreen: React.FC = () => {
     }
   };
 
+  const formatPrice = (num: number) => {
+    // Giá VN tính theo đồng, chia 1000 để hiển thị dạng nghìn đồng
+    const val = num / 1000;
+    return val.toFixed(2);
+  };
+
   const formatNumber = (num: number) => {
     if (num >= 1000000) {
       const formatted = (num / 1000000).toFixed(2);
       return `${formatted}M`;
     } else if (num >= 1000) {
       const formatted = (num / 1000).toFixed(2);
-      // Remove trailing zeros
       return `${parseFloat(formatted).toFixed(2)}K`;
     }
     return num.toFixed(2);
@@ -147,9 +168,9 @@ export const PriceBoardScreen: React.FC = () => {
 
   const formatVolume = (num: number) => {
     if (num >= 1000000) {
-      return `${(num / 1000000).toFixed(2).replace(/\.00$/, '')}M`;
+      return `${(num / 1000000).toFixed(2).replace(/\.?0+$/, '')} Triệu`;
     } else if (num >= 1000) {
-      return `${(num / 1000).toFixed(2).replace(/\.?0+$/, '')}K`;
+      return `${(num / 1000).toFixed(2).replace(/\.?0+$/, '')} Nghìn`;
     }
     return num.toString();
   };
@@ -162,13 +183,21 @@ export const PriceBoardScreen: React.FC = () => {
 
   const renderStockItem = ({ item }: { item: StockData }) => {
     const changeColor = getChangeColor(item.change);
+    const changeDisplay = item.change === 0 ? '-'
+      : item.change > 0
+        ? `+${(item.change / 1000).toFixed(2)}`
+        : `${(item.change / 1000).toFixed(2)}`;
     
     return (
-      <View className="flex-row items-center px-4 py-4 border-b border-white/[0.03]">
+      <TouchableOpacity
+        className="flex-row items-center px-4 py-4 border-b border-white/[0.03]"
+        onPress={() => navigation.navigate('StockDetail', { ticker: item.symbol })}
+        activeOpacity={0.7}
+      >
         <Text className="flex-1 text-[15px] font-bold" style={{ color: changeColor }}>{item.symbol}</Text>
-        <Text className="flex-1 text-[15px] font-semibold text-right" style={{ color: changeColor }}>{item.price.toFixed(2)}</Text>
+        <Text className="flex-1 text-[15px] font-semibold text-right" style={{ color: changeColor }}>{formatPrice(item.price)}</Text>
         <Text className="flex-1 text-[14px] font-semibold text-center" style={{ color: changeColor }}>
-          {item.change === 0 ? '-' : item.change > 0 ? `+${item.change.toFixed(2)}` : item.change.toFixed(2)}
+          {changeDisplay}
         </Text>
         <Text className="flex-[1.2] text-[13px] font-medium text-right" style={{ color: Neutral.gray400 }}>{formatVolume(item.totalVolume)}</Text>
         
@@ -176,7 +205,10 @@ export const PriceBoardScreen: React.FC = () => {
         {activeTab === 0 && selectedWatchlistId && (
           <TouchableOpacity 
             className="w-[30px] items-center justify-center ml-2"
-            onPress={() => handleRemoveTickerFromWatchlist(item.symbol)}
+            onPress={(e) => {
+              e.stopPropagation();
+              handleRemoveTickerFromWatchlist(item.symbol);
+            }}
           >
             <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
               <Path
@@ -188,7 +220,7 @@ export const PriceBoardScreen: React.FC = () => {
             </Svg>
           </TouchableOpacity>
         )}
-      </View>
+      </TouchableOpacity>
     );
   };
 
@@ -516,14 +548,17 @@ export const PriceBoardScreen: React.FC = () => {
               </View>
             ) : selectedWatchlist && selectedWatchlist.tickers.length > 0 ? (
               <FlatList
-                data={selectedWatchlist.tickers.map((ticker, index) => ({
-                  id: `${ticker}-${index}`,
-                  symbol: ticker,
-                  price: 0, // TODO: Get real-time price from API
-                  change: 0,
-                  totalVolume: 0,
-                  changePercent: 0,
-                }))}
+                data={selectedWatchlist.tickers.map((ticker, index) => {
+                  const md = getSymbolData(ticker);
+                  return {
+                    id: `${ticker}-${index}`,
+                    symbol: ticker,
+                    price: md?.lastPrice ?? 0,
+                    change: md?.change ?? 0,
+                    totalVolume: md?.totalVol ?? 0,
+                    changePercent: md?.ratioChange ?? 0,
+                  };
+                })}
                 renderItem={renderStockItem}
                 keyExtractor={item => item.id}
                 className="flex-1"
