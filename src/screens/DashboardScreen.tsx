@@ -19,6 +19,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { useModules } from '@/context';
 import { GlobalStockChartModule } from '@/components/modules/GlobalStockChartModule';
+import { VNStockChartModule } from '@/components/modules/VNStockChartModule';
 import { NewsModule } from '@/components/modules/NewsModule';
 import { SessionInfoModule } from '@/components/modules/SessionInfoModule';
 import { OrderMatchingModule } from '@/components/modules/OrderMatchingModule';
@@ -126,7 +127,9 @@ export const DashboardScreen: React.FC = () => {
                     </View>
                     {/* Module Content */}
                     <View className="px-3 pb-3">
-                      {module.id === 'global-stock-chart' ? (
+                      {module.id === 'vn-stock-chart' ? (
+                        <VNStockChartModule />
+                      ) : module.id === 'global-stock-chart' ? (
                         <GlobalStockChartModule />
                       ) : module.id === 'news' ? (
                         <NewsModule onNewsPress={handleNavigateToNews} />

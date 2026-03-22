@@ -5,15 +5,21 @@
 
 import * as SignalR from '@microsoft/signalr';
 import { MarketSymbolDto } from '../types/marketData';
+import { OhlcvCandle, parseOhlcvCandle } from './ohlcvService';
 
 const SIGNALR_HUB_URL = 'https://chung-khoan-api.techleaf.pro/hubs/marketdata';
 
 type MarketDataCallback = (data: MarketSymbolDto) => void;
+export type OhlcvCandleCallback = (candle: OhlcvCandle) => void;
 type ConnectionStateCallback = (state: SignalR.HubConnectionState) => void;
+
+/** Subscription key: "TICKER:TIMEFRAME" */
+type OhlcvKey = string;
 
 class MarketDataService {
   private connection: SignalR.HubConnection | null = null;
   private subscribers: Map<string, Set<MarketDataCallback>> = new Map();
+  private ohlcvSubscribers: Map<OhlcvKey, Set<OhlcvCandleCallback>> = new Map();
   private stateCallbacks: Set<ConnectionStateCallback> = new Set();
   private reconnectAttempts = 0;
   private maxReconnectAttempts = 5;
@@ -55,6 +61,20 @@ class MarketDataService {
       // Handle batch market data
       this.connection.on('ReceiveBatchMarketData', (dataArray: MarketSymbolDto[]) => {
         dataArray.forEach((data) => this.handleMarketDataUpdate(data));
+      });
+
+      // Handle real-time OHLCV candle updates
+      this.connection.on('ReceiveOhlcvUpdate', (rawData: Record<string, unknown>) => {
+        try {
+          const candle = parseOhlcvCandle(rawData);
+          if (!candle?.ticker || !candle?.timeframe) return;
+          const key = `${candle.ticker.toUpperCase()}:${candle.timeframe.toUpperCase()}`;
+          this.ohlcvSubscribers.get(key)?.forEach(cb => {
+            try { cb(candle); } catch (e) { console.error('[OHLCV] callback error', e); }
+          });
+        } catch (error) {
+          console.error('[OHLCV] ReceiveOhlcvUpdate parse error:', error, rawData);
+        }
       });
 
       // Connection state handlers
@@ -235,6 +255,65 @@ class MarketDataService {
       console.log('Resubscribed to', allSymbols.length, 'symbols');
     } catch (error) {
       console.error('Failed to resubscribe:', error);
+    }
+
+    // Re-subscribe to OHLCV
+    for (const key of this.ohlcvSubscribers.keys()) {
+      const [ticker, timeframe] = key.split(':');
+      try {
+        await this.connection!.invoke('SubscribeToOhlcv', ticker, timeframe);
+      } catch (e) {
+        console.error(`[OHLCV] Failed to re-subscribe ${key}:`, e);
+      }
+    }
+  }
+
+  /**
+   * Subscribe to real-time OHLCV candle updates for a specific ticker + timeframe.
+   */
+  async subscribeToOhlcv(
+    ticker: string,
+    timeframe: string,
+    callback: OhlcvCandleCallback,
+  ): Promise<void> {
+    if (!this.connection || this.connection.state !== SignalR.HubConnectionState.Connected) {
+      await this.connect();
+    }
+    const key: OhlcvKey = `${ticker.toUpperCase()}:${timeframe.toUpperCase()}`;
+    if (!this.ohlcvSubscribers.has(key)) {
+      this.ohlcvSubscribers.set(key, new Set());
+    }
+    this.ohlcvSubscribers.get(key)!.add(callback);
+    try {
+      await this.connection!.invoke('SubscribeToOhlcv', ticker.toUpperCase(), timeframe.toUpperCase());
+      console.log('[OHLCV] Subscribed:', key);
+    } catch (e) {
+      console.error('[OHLCV] Subscribe error:', e);
+    }
+  }
+
+  /**
+   * Unsubscribe from real-time OHLCV candle updates.
+   */
+  async unsubscribeFromOhlcv(
+    ticker: string,
+    timeframe: string,
+    callback: OhlcvCandleCallback,
+  ): Promise<void> {
+    const key: OhlcvKey = `${ticker.toUpperCase()}:${timeframe.toUpperCase()}`;
+    const set = this.ohlcvSubscribers.get(key);
+    if (set) {
+      set.delete(callback);
+      if (set.size === 0) {
+        this.ohlcvSubscribers.delete(key);
+        if (this.connection?.state === SignalR.HubConnectionState.Connected) {
+          try {
+            await this.connection.invoke('UnsubscribeFromOhlcv', ticker.toUpperCase(), timeframe.toUpperCase());
+          } catch (e) {
+            console.error('[OHLCV] Unsubscribe error:', e);
+          }
+        }
+      }
     }
   }
 }

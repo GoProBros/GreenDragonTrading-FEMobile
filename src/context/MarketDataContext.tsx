@@ -54,6 +54,7 @@ export const MarketDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   // Update market data when received
   const handleMarketDataUpdate = useCallback((data: MarketSymbolDto) => {
+    if (!data?.ticker) return; // Guard against malformed SignalR payloads
     setMarketData((prev) => {
       const newMap = new Map(prev);
       newMap.set(data.ticker.toUpperCase(), data);
