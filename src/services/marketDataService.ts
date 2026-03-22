@@ -4,7 +4,7 @@
  */
 
 import * as SignalR from '@microsoft/signalr';
-import { MarketSymbolDto } from '../types/marketData';
+import { MarketSymbolDto, RecentTradeDto } from '../types/marketData';
 import { OhlcvCandle, parseOhlcvCandle } from './ohlcvService';
 
 const SIGNALR_HUB_URL = 'https://chung-khoan-api.techleaf.pro/hubs/marketdata';
@@ -12,6 +12,8 @@ const SIGNALR_HUB_URL = 'https://chung-khoan-api.techleaf.pro/hubs/marketdata';
 type MarketDataCallback = (data: MarketSymbolDto) => void;
 export type OhlcvCandleCallback = (candle: OhlcvCandle) => void;
 type ConnectionStateCallback = (state: SignalR.HubConnectionState) => void;
+export type TradeDataCallback = (trade: RecentTradeDto) => void;
+export type RecentTradesCallback = (trades: RecentTradeDto[]) => void;
 
 /** Subscription key: "TICKER:TIMEFRAME" */
 type OhlcvKey = string;
@@ -20,6 +22,8 @@ class MarketDataService {
   private connection: SignalR.HubConnection | null = null;
   private subscribers: Map<string, Set<MarketDataCallback>> = new Map();
   private ohlcvSubscribers: Map<OhlcvKey, Set<OhlcvCandleCallback>> = new Map();
+  private tradeDataCallbacks: Set<TradeDataCallback> = new Set();
+  private recentTradesCallbacks: Set<RecentTradesCallback> = new Set();
   private stateCallbacks: Set<ConnectionStateCallback> = new Set();
   private reconnectAttempts = 0;
   private maxReconnectAttempts = 5;
@@ -61,6 +65,27 @@ class MarketDataService {
       // Handle batch market data
       this.connection.on('ReceiveBatchMarketData', (dataArray: MarketSymbolDto[]) => {
         dataArray.forEach((data) => this.handleMarketDataUpdate(data));
+      });
+
+      // Handle single matched trade (realtime, from TRADE:{ticker} group)
+      this.connection.on('ReceiveTradeData', (rawData: Record<string, unknown>) => {
+        if (!rawData || typeof rawData !== 'object') return;
+        const toCamel = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+        const trade: RecentTradeDto = {} as RecentTradeDto;
+        Object.keys(rawData).forEach(k => { (trade as Record<string, unknown>)[toCamel(k)] = rawData[k]; });
+        this.tradeDataCallbacks.forEach(cb => { try { cb(trade); } catch {} });
+      });
+
+      // Handle initial batch of recent trades (sent right after SubscribeToTradeUpdates)
+      this.connection.on('ReceiveRecentTrades', (rawData: Record<string, unknown>[]) => {
+        if (!Array.isArray(rawData)) return;
+        const toCamel = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+        const trades: RecentTradeDto[] = rawData.map(item => {
+          const t: Record<string, unknown> = {};
+          Object.keys(item).forEach(k => { t[toCamel(k)] = item[k]; });
+          return t as unknown as RecentTradeDto;
+        });
+        this.recentTradesCallbacks.forEach(cb => { try { cb(trades); } catch {} });
       });
 
       // Handle real-time OHLCV candle updates
@@ -315,6 +340,51 @@ class MarketDataService {
         }
       }
     }
+  }
+
+  /**
+   * Subscribe to real-time matched orders for a specific ticker.
+   * Server pushes ReceiveRecentTrades (initial 20) then ReceiveTradeData per order.
+   */
+  async subscribeToTradeUpdates(ticker: string): Promise<void> {
+    if (!this.connection || this.connection.state !== SignalR.HubConnectionState.Connected) {
+      await this.connect();
+    }
+    try {
+      await this.connection!.invoke('SubscribeToTradeUpdates', ticker.toUpperCase());
+    } catch (e) {
+      console.error('[Trade] Subscribe error:', e);
+    }
+  }
+
+  /**
+   * Unsubscribe from real-time matched orders for a specific ticker.
+   */
+  async unsubscribeFromTradeUpdates(ticker: string): Promise<void> {
+    if (!this.connection || this.connection.state !== SignalR.HubConnectionState.Connected) return;
+    try {
+      await this.connection.invoke('UnsubscribeFromTradeUpdates', ticker.toUpperCase());
+    } catch (e) {
+      console.error('[Trade] Unsubscribe error:', e);
+    }
+  }
+
+  /**
+   * Register a callback for each incoming matched order (ReceiveTradeData).
+   * Returns an unsubscribe function.
+   */
+  onTradeDataReceived(callback: TradeDataCallback): () => void {
+    this.tradeDataCallbacks.add(callback);
+    return () => this.tradeDataCallbacks.delete(callback);
+  }
+
+  /**
+   * Register a callback for the initial batch of recent trades (ReceiveRecentTrades).
+   * Returns an unsubscribe function.
+   */
+  onRecentTradesReceived(callback: RecentTradesCallback): () => void {
+    this.recentTradesCallbacks.add(callback);
+    return () => this.recentTradesCallbacks.delete(callback);
   }
 }
 

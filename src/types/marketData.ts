@@ -61,3 +61,12 @@ export interface MarketDataUpdate {
   data: MarketSymbolDto;
   timestamp: Date;
 }
+
+/** Single matched order received from TRADE:{ticker} group via ReceiveTradeData */
+export interface RecentTradeDto {
+  ticker: string;
+  price: number;
+  volume: number;
+  side: string; // B* = Mua, S*/M* = Bán, else = N
+  time: string;
+}
