@@ -4,7 +4,7 @@
  */
 
 import * as SignalR from '@microsoft/signalr';
-import { MarketSymbolDto, RecentTradeDto } from '../types/marketData';
+import { MarketSymbolDto, RecentTradeDto, LiveIndexData } from '../types/marketData';
 import { OhlcvCandle, parseOhlcvCandle } from './ohlcvService';
 
 const SIGNALR_HUB_URL = 'https://chung-khoan-api.techleaf.pro/hubs/marketdata';
@@ -14,6 +14,7 @@ export type OhlcvCandleCallback = (candle: OhlcvCandle) => void;
 type ConnectionStateCallback = (state: SignalR.HubConnectionState) => void;
 export type TradeDataCallback = (trade: RecentTradeDto) => void;
 export type RecentTradesCallback = (trades: RecentTradeDto[]) => void;
+export type IndexDataCallback = (data: LiveIndexData) => void;
 
 /** Subscription key: "TICKER:TIMEFRAME" */
 type OhlcvKey = string;
@@ -24,6 +25,8 @@ class MarketDataService {
   private ohlcvSubscribers: Map<OhlcvKey, Set<OhlcvCandleCallback>> = new Map();
   private tradeDataCallbacks: Set<TradeDataCallback> = new Set();
   private recentTradesCallbacks: Set<RecentTradesCallback> = new Set();
+  private indexDataCallbacks: Set<IndexDataCallback> = new Set();
+  private subscribedIndexCodes: Set<string> = new Set();
   private stateCallbacks: Set<ConnectionStateCallback> = new Set();
   private reconnectAttempts = 0;
   private maxReconnectAttempts = 5;
@@ -86,6 +89,15 @@ class MarketDataService {
           return t as unknown as RecentTradeDto;
         });
         this.recentTradesCallbacks.forEach(cb => { try { cb(trades); } catch {} });
+      });
+
+      // Handle live index updates
+      this.connection.on('ReceiveIndexData', (rawData: Record<string, unknown>) => {
+        if (!rawData || typeof rawData !== 'object') return;
+        const toCamel = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+        const index: LiveIndexData = {} as LiveIndexData;
+        Object.keys(rawData).forEach(k => { (index as Record<string, unknown>)[toCamel(k)] = rawData[k]; });
+        this.indexDataCallbacks.forEach(cb => { try { cb(index); } catch {} });
       });
 
       // Handle real-time OHLCV candle updates
@@ -282,6 +294,15 @@ class MarketDataService {
       console.error('Failed to resubscribe:', error);
     }
 
+    // Re-subscribe to indices
+    if (this.subscribedIndexCodes.size > 0) {
+      try {
+        await this.connection!.invoke('SubscribeToIndices', Array.from(this.subscribedIndexCodes));
+      } catch (e) {
+        console.error('[Index] Failed to re-subscribe:', e);
+      }
+    }
+
     // Re-subscribe to OHLCV
     for (const key of this.ohlcvSubscribers.keys()) {
       const [ticker, timeframe] = key.split(':');
@@ -367,6 +388,43 @@ class MarketDataService {
     } catch (e) {
       console.error('[Trade] Unsubscribe error:', e);
     }
+  }
+
+  /**
+   * Subscribe to live index updates for the given index codes.
+   */
+  async subscribeToIndices(codes: string[]): Promise<void> {
+    if (!this.connection || this.connection.state !== SignalR.HubConnectionState.Connected) {
+      await this.connect();
+    }
+    codes.forEach(c => this.subscribedIndexCodes.add(c.toUpperCase()));
+    try {
+      await this.connection!.invoke('SubscribeToIndices', codes.map(c => c.toUpperCase()));
+    } catch (e) {
+      console.error('[Index] Subscribe error:', e);
+    }
+  }
+
+  /**
+   * Unsubscribe from live index updates for the given index codes.
+   */
+  async unsubscribeFromIndices(codes: string[]): Promise<void> {
+    codes.forEach(c => this.subscribedIndexCodes.delete(c.toUpperCase()));
+    if (!this.connection || this.connection.state !== SignalR.HubConnectionState.Connected) return;
+    try {
+      await this.connection.invoke('UnsubscribeFromIndices', codes.map(c => c.toUpperCase()));
+    } catch (e) {
+      console.error('[Index] Unsubscribe error:', e);
+    }
+  }
+
+  /**
+   * Register a callback for live index data updates (ReceiveIndexData).
+   * Returns an unsubscribe function.
+   */
+  onIndexDataReceived(callback: IndexDataCallback): () => void {
+    this.indexDataCallbacks.add(callback);
+    return () => this.indexDataCallbacks.delete(callback);
   }
 
   /**

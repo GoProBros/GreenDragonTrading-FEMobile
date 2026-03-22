@@ -24,6 +24,9 @@ import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { useWatchlist, useMarketData } from '@/context';
 import { AddTickerModal } from '@/components/modals/AddTickerModal';
+import { fetchLiveIndices, INDEX_CODES } from '@/services/indexService';
+import marketDataService from '@/services/marketDataService';
+import type { LiveIndexData } from '@/types/marketData';
 
 interface StockData {
   id: string;
@@ -50,6 +53,23 @@ const MOCK_STOCKS: StockData[] = [
 
 const TABS = ['Danh mục', 'Thị trường', 'Phái sinh', 'Chứng quyền', 'ETF'];
 
+const DISPLAY_INDICES = [
+  { code: 'VNINDEX', label: 'VNI' },
+  { code: 'VN30', label: 'VN30' },
+  { code: 'HNXINDEX', label: 'HNX' },
+  { code: 'HNX30', label: 'HNX30' },
+  { code: 'HNXUPCOMINDEX', label: 'UPCOM' },
+];
+
+/** Format totalMatchVal (VND) → e.g. "28.92K Tỷ" or "856.3 Tỷ" */
+function formatIndexVal(val: number): string {
+  const ty = val / 1e9; // convert to tỷ
+  if (ty >= 1000) {
+    return `${(ty / 1000).toFixed(2)}K Tỷ`;
+  }
+  return `${ty.toFixed(1)} Tỷ`;
+}
+
 export const PriceBoardScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<any>>();
   const { 
@@ -67,6 +87,7 @@ export const PriceBoardScreen: React.FC = () => {
   
   const [activeTab, setActiveTab] = useState(0);
   const [selectedWatchlistId, setSelectedWatchlistId] = useState<number | null>(null);
+  const [indexData, setIndexData] = useState<Map<string, LiveIndexData>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [showWatchlistPicker, setShowWatchlistPicker] = useState(false);
@@ -74,6 +95,29 @@ export const PriceBoardScreen: React.FC = () => {
   const [showAddTickerModal, setShowAddTickerModal] = useState(false);
   const [newWatchlistName, setNewWatchlistName] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+
+  // Fetch initial index snapshots, then subscribe to live updates
+  useEffect(() => {
+    fetchLiveIndices(INDEX_CODES).then(items => {
+      const map = new Map<string, LiveIndexData>();
+      items.forEach(item => map.set(item.code, item));
+      setIndexData(map);
+    });
+
+    marketDataService.subscribeToIndices(INDEX_CODES);
+    const unsub = marketDataService.onIndexDataReceived((update: LiveIndexData) => {
+      setIndexData(prev => {
+        const next = new Map(prev);
+        next.set(update.code, update);
+        return next;
+      });
+    });
+
+    return () => {
+      marketDataService.unsubscribeFromIndices(INDEX_CODES);
+      unsub();
+    };
+  }, []);
 
   // Load first watchlist when component mounts or watchlists change
   useEffect(() => {
@@ -355,71 +399,41 @@ export const PriceBoardScreen: React.FC = () => {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ paddingHorizontal: 16 }}
             >
-              <View className="bg-white/[0.05] rounded-xl p-3.5 mr-3 min-w-[140px] border border-white/[0.08]">
-                <Text className="text-[11px] text-gray-500 mb-0.5">28.92K Tỷ</Text>
-                <Text className="text-[13px] font-semibold text-gray-400 mb-1.5">VNI</Text>
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-base font-bold text-white">1,829.04</Text>
-                  <View className="flex-row items-center">
-                    <Svg width={10} height={10} viewBox="0 0 10 10" style={{ marginRight: 2 }}>
-                      <Path d="M5 0L9 8H1L5 0Z" fill={Stock.increase} />
-                    </Svg>
-                    <Text className="text-xs font-semibold" style={{ color: Stock.increase }}>0.77%</Text>
+              {DISPLAY_INDICES.map(({ code, label }) => {
+                const item = indexData.get(code);
+                const isUp = (item?.change ?? 0) > 0;
+                const isDown = (item?.change ?? 0) < 0;
+                const arrowColor = isUp ? Stock.increase : isDown ? Stock.decrease : Neutral.gray400;
+                const ratioText = item
+                  ? `${Math.abs(item.ratioChange).toFixed(2)}%`
+                  : '--';
+                const valText = item ? formatIndexVal(item.totalMatchVal) : '--';
+                const priceText = item
+                  ? item.indexValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                  : '--';
+                return (
+                  <View key={code} className="bg-white/[0.05] rounded-xl p-3.5 mr-3 min-w-[140px] border border-white/[0.08]">
+                    <Text className="text-[11px] text-gray-500 mb-0.5">{valText}</Text>
+                    <Text className="text-[13px] font-semibold text-gray-400 mb-1.5">{label}</Text>
+                    <View className="flex-row items-center justify-between">
+                      <Text className="text-base font-bold" style={{ color: isUp ? Stock.increase : isDown ? Stock.decrease : 'white' }}>{priceText}</Text>
+                      <View className="flex-row items-center">
+                        {isUp && (
+                          <Svg width={10} height={10} viewBox="0 0 10 10" style={{ marginRight: 2 }}>
+                            <Path d="M5 0L9 8H1L5 0Z" fill={arrowColor} />
+                          </Svg>
+                        )}
+                        {isDown && (
+                          <Svg width={10} height={10} viewBox="0 0 10 10" style={{ marginRight: 2 }}>
+                            <Path d="M5 10L1 2H9L5 10Z" fill={arrowColor} />
+                          </Svg>
+                        )}
+                        <Text className="text-xs font-semibold" style={{ color: arrowColor }}>{ratioText}</Text>
+                      </View>
+                    </View>
                   </View>
-                </View>
-              </View>
-              <View className="bg-white/[0.05] rounded-xl p-3.5 mr-3 min-w-[140px] border border-white/[0.08]">
-                <Text className="text-[11px] text-gray-500 mb-0.5">17.69K Tỷ</Text>
-                <Text className="text-[13px] font-semibold text-gray-400 mb-1.5">VN30</Text>
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-base font-bold text-white">2,029.81</Text>
-                  <View className="flex-row items-center">
-                    <Svg width={10} height={10} viewBox="0 0 10 10" style={{ marginRight: 2 }}>
-                      <Path d="M5 0L9 8H1L5 0Z" fill={Stock.increase} />
-                    </Svg>
-                    <Text className="text-xs font-semibold" style={{ color: Stock.increase }}>0.54%</Text>
-                  </View>
-                </View>
-              </View>
-              <View className="bg-white/[0.05] rounded-xl p-3.5 mr-3 min-w-[140px] border border-white/[0.08]">
-                <Text className="text-[11px] text-gray-500 mb-0.5">2.29K Tỷ</Text>
-                <Text className="text-[13px] font-semibold text-gray-400 mb-1.5">HNX</Text>
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-base font-bold text-white">256.13</Text>
-                  <View className="flex-row items-center">
-                    <Svg width={10} height={10} viewBox="0 0 10 10" style={{ marginRight: 2 }}>
-                      <Path d="M5 0L9 8H1L5 0Z" fill={Stock.increase} />
-                    </Svg>
-                    <Text className="text-xs font-semibold" style={{ color: Stock.increase }}>1.35%</Text>
-                  </View>
-                </View>
-              </View>
-              <View className="bg-white/[0.05] rounded-xl p-3.5 mr-3 min-w-[140px] border border-white/[0.08]">
-                <Text className="text-[11px] text-gray-500 mb-0.5">1.45K Tỷ</Text>
-                <Text className="text-[13px] font-semibold text-gray-400 mb-1.5">HNX30</Text>
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-base font-bold text-white">425.80</Text>
-                  <View className="flex-row items-center">
-                    <Svg width={10} height={10} viewBox="0 0 10 10" style={{ marginRight: 2 }}>
-                      <Path d="M5 0L9 8H1L5 0Z" fill={Stock.increase} />
-                    </Svg>
-                    <Text className="text-xs font-semibold" style={{ color: Stock.increase }}>0.92%</Text>
-                  </View>
-                </View>
-              </View>
-              <View className="bg-white/[0.05] rounded-xl p-3.5 mr-3 min-w-[140px] border border-white/[0.08]">
-                <Text className="text-[11px] text-gray-500 mb-0.5">856.3 Tỷ</Text>
-                <Text className="text-[13px] font-semibold text-gray-400 mb-1.5">UPCOM</Text>
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-base font-bold text-white">89.45</Text>
-                  <View className="flex-row items-center">
-                    <Svg width={10} height={10} viewBox="0 0 10 10" style={{ marginRight: 2 }}>
-                      <Path d="M5 2L9 10H1L5 2Z" fill={Stock.decrease} transform="rotate(180 5 6)" />
-                    </Svg>
-                    <Text className="text-xs font-semibold" style={{ color: Stock.decrease }}>0.22%</Text>
-                  </View>
-                </View>
-              </View>
+                );
+              })}
             </ScrollView>
           </View>
 

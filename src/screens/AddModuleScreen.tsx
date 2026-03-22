@@ -52,16 +52,6 @@ const ModuleImages = {
 
 const AVAILABLE_MODULES: Module[] = [
   {
-    id: 'overview-chart',
-    name: 'Biểu đồ tổng quan',
-    image: ModuleImages['overview-chart'],
-  },
-  {
-    id: 'vn-stock-chart',
-    name: 'Biểu đồ cổ phiếu VN',
-    image: ModuleImages['vn-stock-chart'],
-  },
-  {
     id: 'global-stock-chart',
     name: 'Biểu đồ cổ phiếu quốc tế',
     image: ModuleImages['global-stock-chart'],
@@ -92,16 +82,6 @@ const AVAILABLE_MODULES: Module[] = [
     image: ModuleImages['order-matching'],
   },
   {
-    id: 'fa-advisor',
-    name: 'Tư vấn phân tích cơ bản',
-    image: ModuleImages['fa-advisor'],
-  },
-  {
-    id: 'ta-advisor',
-    name: 'Tư vấn phân tích kỹ thuật',
-    image: ModuleImages['ta-advisor'],
-  },
-  {
     id: 'canslim',
     name: 'CANSLIM',
     image: ModuleImages['canslim'],
@@ -128,6 +108,73 @@ const AVAILABLE_MODULES: Module[] = [
   },
 ];
 
+interface ModuleCardProps {
+  module: Module;
+  index: number;
+  onAdd: (module: Module) => void;
+}
+
+const ModuleCard: React.FC<ModuleCardProps> = ({ module, index, onAdd }) => {
+  const isLeft = index % 2 === 0;
+  const [imageError, setImageError] = React.useState(false);
+
+  return (
+    <View
+      style={{
+        width: CARD_WIDTH,
+        marginRight: isLeft ? 8 : 0,
+        marginLeft: isLeft ? 0 : 8,
+        marginBottom: 16,
+      }}
+    >
+      <View className="bg-white/[0.05] rounded-xl overflow-hidden border border-white/[0.08]">
+        {/* Module Image */}
+        <View className="bg-[#1a1a1a] p-3 items-center justify-center" style={{ height: 160 }}>
+          {!imageError ? (
+            <Image
+              source={module.image}
+              style={{ width: '100%', height: '100%', borderRadius: 8, backgroundColor: '#000000' }}
+              resizeMode="contain"
+              onError={() => setImageError(true)}
+            />
+          ) : (
+            <View className="items-center justify-center" style={{ width: '100%', height: '100%' }}>
+              <Svg width={48} height={48} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"
+                  fill="#4a5568"
+                />
+              </Svg>
+            </View>
+          )}
+        </View>
+
+        {/* Module Info */}
+        <View className="p-3" style={{ minHeight: 85 }}>
+          <Text className="text-[14px] font-semibold text-white mb-3" numberOfLines={2} style={{ height: 38 }}>
+            {module.name}
+          </Text>
+
+          {/* Add Button */}
+          <TouchableOpacity onPress={() => onAdd(module)} className="overflow-hidden rounded-lg">
+            <LinearGradient
+              colors={['#22c55e', '#16a34a']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              className="flex-row items-center justify-center py-2.5"
+            >
+              <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" style={{ marginRight: 6 }}>
+                <Path d="M12 5v14m-7-7h14" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" />
+              </Svg>
+              <Text className="text-[13px] font-bold text-white">Thêm</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
+  );
+};
+
 export const AddModuleScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<any>>();
   const { addModule } = useModules();
@@ -135,81 +182,6 @@ export const AddModuleScreen: React.FC = () => {
   const handleAddModule = (module: Module) => {
     addModule(module);
     navigation.goBack();
-  };
-
-  const renderModuleCard = (module: Module, index: number) => {
-    const isLeft = index % 2 === 0;
-    const [imageError, setImageError] = React.useState(false);
-    
-    return (
-      <View 
-        key={module.id}
-        style={{ 
-          width: CARD_WIDTH,
-          marginRight: isLeft ? 8 : 0,
-          marginLeft: isLeft ? 0 : 8,
-          marginBottom: 16,
-        }}
-      >
-        <View className="bg-white/[0.05] rounded-xl overflow-hidden border border-white/[0.08]">
-          {/* Module Image */}
-          <View className="bg-[#1a1a1a] p-3 items-center justify-center" style={{ height: 160 }}>
-            {!imageError ? (
-              <Image 
-                source={module.image}
-                style={{ 
-                  width: '100%', 
-                  height: '100%',
-                  borderRadius: 8,
-                  backgroundColor: '#000000',
-                }}
-                resizeMode="contain"
-                onError={() => setImageError(true)}
-              />
-            ) : (
-              <View className="items-center justify-center" style={{ width: '100%', height: '100%' }}>
-                <Svg width={48} height={48} viewBox="0 0 24 24" fill="none">
-                  <Path
-                    d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"
-                    fill="#4a5568"
-                  />
-                </Svg>
-              </View>
-            )}
-          </View>
-
-          {/* Module Info */}
-          <View className="p-3" style={{ minHeight: 85 }}>
-            <Text className="text-[14px] font-semibold text-white mb-3" numberOfLines={2} style={{ height: 38 }}>
-              {module.name}
-            </Text>
-
-            {/* Add Button */}
-            <TouchableOpacity
-              onPress={() => handleAddModule(module)}
-              className="overflow-hidden rounded-lg"
-            >
-              <LinearGradient
-                colors={['#22c55e', '#16a34a']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                className="flex-row items-center justify-center py-2.5"
-              >
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" style={{ marginRight: 6 }}>
-                  <Path
-                    d="M12 5v14m-7-7h14"
-                    stroke="#ffffff"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
-                </Svg>
-                <Text className="text-[13px] font-bold text-white">Thêm</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-    );
   };
 
   return (
@@ -246,7 +218,9 @@ export const AddModuleScreen: React.FC = () => {
             contentContainerStyle={{ paddingBottom: 20 }}
           >
             <View className="flex-row flex-wrap">
-              {AVAILABLE_MODULES.map((module, index) => renderModuleCard(module, index))}
+              {AVAILABLE_MODULES.map((module, index) => (
+                <ModuleCard key={module.id} module={module} index={index} onAdd={handleAddModule} />
+              ))}
             </View>
           </ScrollView>
         </LinearGradient>

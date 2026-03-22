@@ -19,12 +19,9 @@ import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { useModules } from '@/context';
 import { GlobalStockChartModule } from '@/components/modules/GlobalStockChartModule';
-import { VNStockChartModule } from '@/components/modules/VNStockChartModule';
 import { NewsModule } from '@/components/modules/NewsModule';
 import { SessionInfoModule } from '@/components/modules/SessionInfoModule';
 import { OrderMatchingModule } from '@/components/modules/OrderMatchingModule';
-import { FAAdvisorModule } from '@/components/modules/FAAdvisorModule';
-import { TAAdvisorModule } from '@/components/modules/TAAdvisorModule';
 import { CanslimModule } from '@/components/modules/CanslimModule';
 import { HeatmapModule } from '@/components/modules/HeatmapModule';
 
@@ -128,9 +125,7 @@ export const DashboardScreen: React.FC = () => {
                     </View>
                     {/* Module Content */}
                     <View className="px-3 pb-3">
-                      {module.id === 'vn-stock-chart' ? (
-                        <VNStockChartModule />
-                      ) : module.id === 'global-stock-chart' ? (
+                      {module.id === 'global-stock-chart' ? (
                         <GlobalStockChartModule />
                       ) : module.id === 'news' ? (
                         <NewsModule onNewsPress={handleNavigateToNews} />
@@ -138,10 +133,6 @@ export const DashboardScreen: React.FC = () => {
                         <SessionInfoModule />
                       ) : module.id === 'order-matching' ? (
                         <OrderMatchingModule />
-                      ) : module.id === 'fa-advisor' ? (
-                        <FAAdvisorModule />
-                      ) : module.id === 'ta-advisor' ? (
-                        <TAAdvisorModule />
                       ) : module.id === 'canslim' ? (
                         <CanslimModule />
                       ) : module.id === 'heatmap' ? (

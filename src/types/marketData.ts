@@ -70,3 +70,26 @@ export interface RecentTradeDto {
   side: string; // B* = Mua, S*/M* = Bán, else = N
   time: string;
 }
+
+/** Live market index data received from backend (REST + SignalR ReceiveIndexData) */
+export interface LiveIndexData {
+  code: string;
+  name: string;
+  indexValue: number;
+  change: number;
+  ratioChange: number;
+  refIndex: number;
+  openIndex: number;
+  highIndex: number;
+  lowIndex: number;
+  totalTrade: number;
+  totalMatchVol: number;
+  totalMatchVal: number;
+  advanceCount: number;
+  declineCount: number;
+  noChangeCount: number;
+  ceilingCount: number;
+  floorCount: number;
+  exchange: string;
+  timestamp: string;
+}
