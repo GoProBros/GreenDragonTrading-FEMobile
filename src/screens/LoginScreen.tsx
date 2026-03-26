@@ -27,6 +27,7 @@ import { AuthStackParamList } from '@/types';
 import { Spacing, Typography, BorderRadius, Primary } from '@/constants';
 import { useAuth } from '@/context/AuthContext';
 import { validateLoginForm, parseBackendValidationErrors } from '@/utils/validation';
+import authService from '@/services/authService';
 
 type LoginScreenNavigationProp = StackNavigationProp<AuthStackParamList, 'Login'>;
 
@@ -74,6 +75,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Load saved credentials on mount
+  useEffect(() => {
+    authService.getSavedCredentials().then((saved) => {
+      if (saved) {
+        setEmail(saved.email);
+        setPassword(saved.password);
+        setRememberMe(true);
+      }
+    });
+  }, []);
 
   // Animations
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -128,7 +140,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
     try {
       const result = await login({ email, password });
       
-      if (!result.success) {
+      if (result.success) {
+        // Lưu hoặc xóa thông tin đăng nhập tùy theo checkbox
+        if (rememberMe) {
+          await authService.saveCredentials(email, password);
+        } else {
+          await authService.clearSavedCredentials();
+        }
+      } else {
         // Parse backend validation errors if available
         if (result.validationErrors) {
           const backendErrors = parseBackendValidationErrors(result.validationErrors);

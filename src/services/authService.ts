@@ -22,6 +22,9 @@ const STORAGE_KEYS = {
   REFRESH_TOKEN: 'refreshToken',
   USER: 'user',
   EXPIRES_AT: 'expiresAt',
+  SAVED_EMAIL: 'savedEmail',
+  SAVED_PASSWORD: 'savedPassword',
+  REMEMBER_ME: 'rememberMe',
 };
 
 class AuthService {
@@ -182,6 +185,44 @@ class AuthService {
    */
   async getStoredRefreshToken(): Promise<string | null> {
     return await AsyncStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+  }
+
+  /**
+   * Lưu thông tin đăng nhập (remember me)
+   */
+  async saveCredentials(email: string, password: string): Promise<void> {
+    await AsyncStorage.multiSet([
+      [STORAGE_KEYS.SAVED_EMAIL, email],
+      [STORAGE_KEYS.SAVED_PASSWORD, password],
+      [STORAGE_KEYS.REMEMBER_ME, 'true'],
+    ]);
+  }
+
+  /**
+   * Lấy thông tin đăng nhập đã lưu
+   */
+  async getSavedCredentials(): Promise<{ email: string; password: string } | null> {
+    try {
+      const rememberMe = await AsyncStorage.getItem(STORAGE_KEYS.REMEMBER_ME);
+      if (rememberMe !== 'true') return null;
+      const email = await AsyncStorage.getItem(STORAGE_KEYS.SAVED_EMAIL);
+      const password = await AsyncStorage.getItem(STORAGE_KEYS.SAVED_PASSWORD);
+      if (email && password) return { email, password };
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Xóa thông tin đăng nhập đã lưu
+   */
+  async clearSavedCredentials(): Promise<void> {
+    await AsyncStorage.multiRemove([
+      STORAGE_KEYS.SAVED_EMAIL,
+      STORAGE_KEYS.SAVED_PASSWORD,
+      STORAGE_KEYS.REMEMBER_ME,
+    ]);
   }
 }
 
