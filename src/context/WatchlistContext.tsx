@@ -4,6 +4,7 @@
  */
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import watchlistService from '../services/watchlistService';
 import {
   WatchListListItemDto,
@@ -18,10 +19,12 @@ interface WatchlistContextType {
   isLoading: boolean;
   error: string | null;
   selectedWatchlist: WatchListDto | null;
+  selectedWatchlistId: number | null;
   
   // Actions
   fetchWatchlists: () => Promise<void>;
   fetchWatchlistById: (id: number) => Promise<void>;
+  selectWatchlist: (id: number) => Promise<void>;
   createWatchlist: (data: CreateWatchListRequest) => Promise<boolean>;
   updateWatchlist: (data: UpdateWatchListRequest) => Promise<boolean>;
   deleteWatchlist: (id: number) => Promise<boolean>;
@@ -31,13 +34,52 @@ interface WatchlistContextType {
 }
 
 const WatchlistContext = createContext<WatchlistContextType | undefined>(undefined);
+const SELECTED_WATCHLIST_KEY_PREFIX = 'selected_watchlist';
 
 export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const [watchlists, setWatchlists] = useState<WatchListListItemDto[]>([]);
   const [selectedWatchlist, setSelectedWatchlist] = useState<WatchListDto | null>(null);
+  const [selectedWatchlistId, setSelectedWatchlistId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const getSelectedWatchlistStorageKey = () => {
+    if (!user?.id) return null;
+    return `${SELECTED_WATCHLIST_KEY_PREFIX}_${user.id}`;
+  };
+
+  const readPersistedSelectedWatchlistId = async (): Promise<number | null> => {
+    try {
+      const storageKey = getSelectedWatchlistStorageKey();
+      if (!storageKey) return null;
+
+      const rawValue = await AsyncStorage.getItem(storageKey);
+      if (!rawValue) return null;
+
+      const parsedValue = Number(rawValue);
+      return Number.isFinite(parsedValue) ? parsedValue : null;
+    } catch (err) {
+      console.error('Error reading selected watchlist from storage:', err);
+      return null;
+    }
+  };
+
+  const persistSelectedWatchlistId = async (id: number | null): Promise<void> => {
+    try {
+      const storageKey = getSelectedWatchlistStorageKey();
+      if (!storageKey) return;
+
+      if (id === null) {
+        await AsyncStorage.removeItem(storageKey);
+        return;
+      }
+
+      await AsyncStorage.setItem(storageKey, id.toString());
+    } catch (err) {
+      console.error('Error persisting selected watchlist:', err);
+    }
+  };
 
   // Fetch watchlists on mount if authenticated
   useEffect(() => {
@@ -47,6 +89,7 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       // Clear watchlists if not authenticated
       setWatchlists([]);
       setSelectedWatchlist(null);
+      setSelectedWatchlistId(null);
     }
   }, [isAuthenticated]);
 
@@ -61,7 +104,38 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     try {
       const response = await watchlistService.getMyWatchLists();
       if (response.isSuccess && response.data) {
-        setWatchlists(response.data);
+        const nextWatchlists = response.data;
+        setWatchlists(nextWatchlists);
+
+        if (nextWatchlists.length === 0) {
+          setSelectedWatchlist(null);
+          setSelectedWatchlistId(null);
+          await persistSelectedWatchlistId(null);
+          return;
+        }
+
+        const currentSelectedId = selectedWatchlistId ?? selectedWatchlist?.id ?? null;
+        const hasCurrentSelected = currentSelectedId
+          ? nextWatchlists.some((watchlist) => watchlist.id === currentSelectedId)
+          : false;
+
+        if (hasCurrentSelected && currentSelectedId !== null) {
+          if (!selectedWatchlist || selectedWatchlist.id !== currentSelectedId) {
+            await fetchWatchlistById(currentSelectedId);
+          }
+          return;
+        }
+
+        const persistedSelectedId = await readPersistedSelectedWatchlistId();
+        const hasPersistedSelected = persistedSelectedId
+          ? nextWatchlists.some((watchlist) => watchlist.id === persistedSelectedId)
+          : false;
+
+        const targetSelectedId = hasPersistedSelected && persistedSelectedId !== null
+          ? persistedSelectedId
+          : nextWatchlists[0].id;
+
+        await fetchWatchlistById(targetSelectedId);
       } else {
         const errorMsg = response.message || 'Không thể tải danh sách watchlist';
         setError(errorMsg);
@@ -83,6 +157,8 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const response = await watchlistService.getWatchListById(id);
       if (response.isSuccess && response.data) {
         setSelectedWatchlist(response.data);
+        setSelectedWatchlistId(response.data.id);
+        await persistSelectedWatchlistId(response.data.id);
       } else {
         setError(response.message || 'Không thể tải watchlist');
       }
@@ -213,6 +289,12 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const clearSelectedWatchlist = () => {
     setSelectedWatchlist(null);
+    setSelectedWatchlistId(null);
+    void persistSelectedWatchlistId(null);
+  };
+
+  const selectWatchlist = async (id: number): Promise<void> => {
+    await fetchWatchlistById(id);
   };
 
   const value: WatchlistContextType = {
@@ -220,8 +302,10 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     isLoading,
     error,
     selectedWatchlist,
+    selectedWatchlistId,
     fetchWatchlists,
     fetchWatchlistById,
+    selectWatchlist,
     createWatchlist,
     updateWatchlist,
     deleteWatchlist,

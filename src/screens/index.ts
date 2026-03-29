@@ -9,6 +9,7 @@ export { SettingsScreen } from './SettingsScreen';
 export { PriceBoardScreen } from './PriceBoardScreen';
 export { DashboardScreen } from './DashboardScreen';
 export { AIScreen } from './AIScreen';
+export { AIChatHistoryScreen } from './AIChatHistoryScreen';
 export { GroupHubScreen } from './GroupHubScreen';
 export { MoreScreen } from './MoreScreen';
 

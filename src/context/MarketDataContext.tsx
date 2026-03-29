@@ -3,7 +3,7 @@
  * Manages real-time market data state and SignalR connection
  */
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { HubConnectionState } from '@microsoft/signalr';
 import marketDataService from '../services/marketDataService';
 import { MarketSymbolDto } from '../types/marketData';
@@ -24,6 +24,9 @@ export const MarketDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [connectionState, setConnectionState] = useState<HubConnectionState>(
     HubConnectionState.Disconnected
   );
+  const marketDataRef = useRef<Map<string, MarketSymbolDto>>(new Map());
+  const pendingUpdatesRef = useRef<Map<string, MarketSymbolDto>>(new Map());
+  const rafIdRef = useRef<number | null>(null);
 
   // Initialize connection on mount
   useEffect(() => {
@@ -47,6 +50,11 @@ export const MarketDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     // Cleanup on unmount
     return () => {
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      pendingUpdatesRef.current = new Map();
       unsubscribe();
       marketDataService.disconnect();
     };
@@ -55,11 +63,27 @@ export const MarketDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // Update market data when received
   const handleMarketDataUpdate = useCallback((data: MarketSymbolDto) => {
     if (!data?.ticker) return; // Guard against malformed SignalR payloads
-    setMarketData((prev) => {
-      const newMap = new Map(prev);
-      newMap.set(data.ticker.toUpperCase(), data);
-      return newMap;
-    });
+    const ticker = data.ticker.toUpperCase();
+    const existing = pendingUpdatesRef.current.get(ticker) ?? marketDataRef.current.get(ticker);
+    pendingUpdatesRef.current.set(ticker, existing ? { ...existing, ...data } : data);
+
+    if (rafIdRef.current === null) {
+      rafIdRef.current = requestAnimationFrame(() => {
+        rafIdRef.current = null;
+        if (pendingUpdatesRef.current.size === 0) return;
+
+        const updates = pendingUpdatesRef.current;
+        pendingUpdatesRef.current = new Map();
+
+        const nextMap = new Map(marketDataRef.current);
+        updates.forEach((value, key) => {
+          nextMap.set(key, value);
+        });
+
+        marketDataRef.current = nextMap;
+        setMarketData(nextMap);
+      });
+    }
   }, []);
 
   // Subscribe to symbols
@@ -81,14 +105,14 @@ export const MarketDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     try {
       await marketDataService.unsubscribeFromSymbols(symbols, handleMarketDataUpdate);
       
-      // Remove from local state
-      setMarketData((prev) => {
-        const newMap = new Map(prev);
-        symbols.forEach((symbol) => {
-          newMap.delete(symbol.toUpperCase());
-        });
-        return newMap;
+      const symbolsToRemove = symbols.map(symbol => symbol.toUpperCase());
+      const nextMap = new Map(marketDataRef.current);
+      symbolsToRemove.forEach((symbol) => {
+        nextMap.delete(symbol);
+        pendingUpdatesRef.current.delete(symbol);
       });
+      marketDataRef.current = nextMap;
+      setMarketData(nextMap);
       
       console.log('Unsubscribed from market data:', symbols);
     } catch (error) {
@@ -98,8 +122,8 @@ export const MarketDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   // Get symbol data
   const getSymbolData = useCallback((ticker: string): MarketSymbolDto | undefined => {
-    return marketData.get(ticker.toUpperCase());
-  }, [marketData]);
+    return marketDataRef.current.get(ticker.toUpperCase());
+  }, []);
 
   const value: MarketDataContextType = {
     marketData,

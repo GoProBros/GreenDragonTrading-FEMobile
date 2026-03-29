@@ -6,8 +6,9 @@
 import * as SignalR from '@microsoft/signalr';
 import { MarketSymbolDto, RecentTradeDto, LiveIndexData } from '../types/marketData';
 import { OhlcvCandle, parseOhlcvCandle } from './ohlcvService';
+import { EXPO_PUBLIC_API_URL } from '@env';
 
-const SIGNALR_HUB_URL = 'https://chung-khoan-api.techleaf.pro/hubs/marketdata';
+const SIGNALR_HUB_URL = `${EXPO_PUBLIC_API_URL ?? 'https://chung-khoan-api.techleaf.pro'}/hubs/marketdata`;
 
 type MarketDataCallback = (data: MarketSymbolDto) => void;
 export type OhlcvCandleCallback = (candle: OhlcvCandle) => void;
@@ -21,6 +22,7 @@ type OhlcvKey = string;
 
 class MarketDataService {
   private connection: SignalR.HubConnection | null = null;
+  private connectPromise: Promise<void> | null = null;
   private subscribers: Map<string, Set<MarketDataCallback>> = new Map();
   private ohlcvSubscribers: Map<OhlcvKey, Set<OhlcvCandleCallback>> = new Map();
   private tradeDataCallbacks: Set<TradeDataCallback> = new Set();
@@ -32,6 +34,47 @@ class MarketDataService {
   private maxReconnectAttempts = 5;
   private isManuallyDisconnected = false;
 
+  private isConnectionClosedInvocationError(error: unknown): boolean {
+    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    return (
+      message.includes('invocation canceled due to the underlying connection being closed') ||
+      message.includes('cannot send data if the connection is not in the') ||
+      message.includes('connection disconnected with error')
+    );
+  }
+
+  private async waitForConnectedState(timeoutMs: number = 12000): Promise<boolean> {
+    const start = Date.now();
+
+    while (this.connection) {
+      if (this.connection.state === SignalR.HubConnectionState.Connected) {
+        return true;
+      }
+
+      if (this.connection.state === SignalR.HubConnectionState.Disconnected) {
+        return false;
+      }
+
+      if (Date.now() - start >= timeoutMs) {
+        return false;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    }
+
+    return false;
+  }
+
+  private async ensureConnected(): Promise<boolean> {
+    try {
+      await this.connect();
+      return this.connection?.state === SignalR.HubConnectionState.Connected;
+    } catch (error) {
+      console.error('SignalR ensureConnected failed:', error);
+      return false;
+    }
+  }
+
   /**
    * Initialize SignalR connection
    */
@@ -41,105 +84,149 @@ class MarketDataService {
       return;
     }
 
+    if (this.connectPromise) {
+      await this.connectPromise;
+      return;
+    }
+
+    this.connectPromise = this.connectInternal();
+
     try {
-      this.connection = new SignalR.HubConnectionBuilder()
-        .withUrl(SIGNALR_HUB_URL, {
-          skipNegotiation: true,
-          transport: SignalR.HttpTransportType.WebSockets,
-        })
-        .withAutomaticReconnect({
-          nextRetryDelayInMilliseconds: (retryContext) => {
-            // Exponential backoff: 0s, 2s, 10s, 30s, then 60s
-            if (retryContext.previousRetryCount === 0) return 0;
-            if (retryContext.previousRetryCount === 1) return 2000;
-            if (retryContext.previousRetryCount === 2) return 10000;
-            if (retryContext.previousRetryCount === 3) return 30000;
-            return 60000;
-          },
-        })
-        .configureLogging(SignalR.LogLevel.Information)
-        .build();
+      await this.connectPromise;
+    } finally {
+      this.connectPromise = null;
+    }
+  }
 
-      // Handle incoming market data
-      this.connection.on('ReceiveMarketData', (data: MarketSymbolDto) => {
-        this.handleMarketDataUpdate(data);
-      });
+  private async connectInternal(): Promise<void> {
+    if (this.connection?.state === SignalR.HubConnectionState.Connected) {
+      return;
+    }
 
-      // Handle batch market data
-      this.connection.on('ReceiveBatchMarketData', (dataArray: MarketSymbolDto[]) => {
-        dataArray.forEach((data) => this.handleMarketDataUpdate(data));
-      });
+    if (
+      this.connection &&
+      (this.connection.state === SignalR.HubConnectionState.Connecting ||
+        this.connection.state === SignalR.HubConnectionState.Reconnecting)
+    ) {
+      const connected = await this.waitForConnectedState();
+      if (connected) {
+        return;
+      }
+    }
 
-      // Handle single matched trade (realtime, from TRADE:{ticker} group)
-      this.connection.on('ReceiveTradeData', (rawData: Record<string, unknown>) => {
-        if (!rawData || typeof rawData !== 'object') return;
-        const toCamel = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-        const trade: RecentTradeDto = {} as RecentTradeDto;
-        Object.keys(rawData).forEach(k => { (trade as Record<string, unknown>)[toCamel(k)] = rawData[k]; });
-        this.tradeDataCallbacks.forEach(cb => { try { cb(trade); } catch {} });
-      });
+    this.isManuallyDisconnected = false;
 
-      // Handle initial batch of recent trades (sent right after SubscribeToTradeUpdates)
-      this.connection.on('ReceiveRecentTrades', (rawData: Record<string, unknown>[]) => {
-        if (!Array.isArray(rawData)) return;
-        const toCamel = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-        const trades: RecentTradeDto[] = rawData.map(item => {
-          const t: Record<string, unknown> = {};
-          Object.keys(item).forEach(k => { t[toCamel(k)] = item[k]; });
-          return t as unknown as RecentTradeDto;
+    try {
+      if (!this.connection) {
+        this.connection = new SignalR.HubConnectionBuilder()
+          .withUrl(SIGNALR_HUB_URL, {
+            skipNegotiation: true,
+            transport: SignalR.HttpTransportType.WebSockets,
+          })
+          .withAutomaticReconnect({
+            nextRetryDelayInMilliseconds: (retryContext) => {
+              // Exponential backoff: 0s, 2s, 10s, 30s, then 60s
+              if (retryContext.previousRetryCount === 0) return 0;
+              if (retryContext.previousRetryCount === 1) return 2000;
+              if (retryContext.previousRetryCount === 2) return 10000;
+              if (retryContext.previousRetryCount === 3) return 30000;
+              return 60000;
+            },
+          })
+          .configureLogging(SignalR.LogLevel.Information)
+          .build();
+
+        // Handle incoming market data
+        this.connection.on('ReceiveMarketData', (data: MarketSymbolDto) => {
+          this.handleMarketDataUpdate(data);
         });
-        this.recentTradesCallbacks.forEach(cb => { try { cb(trades); } catch {} });
-      });
 
-      // Handle live index updates
-      this.connection.on('ReceiveIndexData', (rawData: Record<string, unknown>) => {
-        if (!rawData || typeof rawData !== 'object') return;
-        const toCamel = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-        const index: LiveIndexData = {} as LiveIndexData;
-        Object.keys(rawData).forEach(k => { (index as Record<string, unknown>)[toCamel(k)] = rawData[k]; });
-        this.indexDataCallbacks.forEach(cb => { try { cb(index); } catch {} });
-      });
+        // Handle batch market data
+        this.connection.on('ReceiveBatchMarketData', (dataArray: MarketSymbolDto[]) => {
+          dataArray.forEach((data) => this.handleMarketDataUpdate(data));
+        });
 
-      // Handle real-time OHLCV candle updates
-      this.connection.on('ReceiveOhlcvUpdate', (rawData: Record<string, unknown>) => {
-        try {
-          const candle = parseOhlcvCandle(rawData);
-          if (!candle?.ticker || !candle?.timeframe) return;
-          const key = `${candle.ticker.toUpperCase()}:${candle.timeframe.toUpperCase()}`;
-          this.ohlcvSubscribers.get(key)?.forEach(cb => {
-            try { cb(candle); } catch (e) { console.error('[OHLCV] callback error', e); }
+        // Handle single matched trade (realtime, from TRADE:{ticker} group)
+        this.connection.on('ReceiveTradeData', (rawData: Record<string, unknown>) => {
+          if (!rawData || typeof rawData !== 'object') return;
+          const toCamel = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+          const trade: RecentTradeDto = {} as RecentTradeDto;
+          const tradeRecord = trade as unknown as Record<string, unknown>;
+          Object.keys(rawData).forEach(k => { tradeRecord[toCamel(k)] = rawData[k]; });
+          this.tradeDataCallbacks.forEach(cb => { try { cb(trade); } catch {} });
+        });
+
+        // Handle initial batch of recent trades (sent right after SubscribeToTradeUpdates)
+        this.connection.on('ReceiveRecentTrades', (rawData: Record<string, unknown>[]) => {
+          if (!Array.isArray(rawData)) return;
+          const toCamel = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+          const trades: RecentTradeDto[] = rawData.map(item => {
+            const t: Record<string, unknown> = {};
+            Object.keys(item).forEach(k => { t[toCamel(k)] = item[k]; });
+            return t as unknown as RecentTradeDto;
           });
-        } catch (error) {
-          console.error('[OHLCV] ReceiveOhlcvUpdate parse error:', error, rawData);
-        }
-      });
+          this.recentTradesCallbacks.forEach(cb => { try { cb(trades); } catch {} });
+        });
 
-      // Connection state handlers
-      this.connection.onreconnecting(() => {
-        console.log('SignalR reconnecting...');
-        this.notifyStateChange(SignalR.HubConnectionState.Reconnecting);
-        this.reconnectAttempts++;
-      });
+        // Handle live index updates
+        this.connection.on('ReceiveIndexData', (rawData: Record<string, unknown>) => {
+          if (!rawData || typeof rawData !== 'object') return;
+          const toCamel = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+          const index: LiveIndexData = {} as LiveIndexData;
+          const indexRecord = index as unknown as Record<string, unknown>;
+          Object.keys(rawData).forEach(k => { indexRecord[toCamel(k)] = rawData[k]; });
+          this.indexDataCallbacks.forEach(cb => { try { cb(index); } catch {} });
+        });
 
-      this.connection.onreconnected(() => {
-        console.log('SignalR reconnected');
-        this.notifyStateChange(SignalR.HubConnectionState.Connected);
-        this.reconnectAttempts = 0;
-        this.resubscribeAll();
-      });
+        // Handle real-time OHLCV candle updates
+        this.connection.on('ReceiveOhlcvUpdate', (rawData: Record<string, unknown>) => {
+          try {
+            const candle = parseOhlcvCandle(rawData);
+            if (!candle?.ticker || !candle?.timeframe) return;
+            const key = `${candle.ticker.toUpperCase()}:${candle.timeframe.toUpperCase()}`;
+            this.ohlcvSubscribers.get(key)?.forEach(cb => {
+              try { cb(candle); } catch (e) { console.error('[OHLCV] callback error', e); }
+            });
+          } catch (error) {
+            console.error('[OHLCV] ReceiveOhlcvUpdate parse error:', error, rawData);
+          }
+        });
 
-      this.connection.onclose((error) => {
-        console.log('SignalR connection closed:', error?.message);
-        this.notifyStateChange(SignalR.HubConnectionState.Disconnected);
-        
-        // Try to reconnect if not manually disconnected
-        if (!this.isManuallyDisconnected && this.reconnectAttempts < this.maxReconnectAttempts) {
-          setTimeout(() => this.connect(), 5000);
-        }
-      });
+        // Connection state handlers
+        this.connection.onreconnecting(() => {
+          console.log('SignalR reconnecting...');
+          this.notifyStateChange(SignalR.HubConnectionState.Reconnecting);
+          this.reconnectAttempts++;
+        });
+
+        this.connection.onreconnected(() => {
+          console.log('SignalR reconnected');
+          this.notifyStateChange(SignalR.HubConnectionState.Connected);
+          this.reconnectAttempts = 0;
+          this.resubscribeAll();
+        });
+
+        this.connection.onclose((error) => {
+          console.log('SignalR connection closed:', error?.message);
+          this.notifyStateChange(SignalR.HubConnectionState.Disconnected);
+          
+          // Try to reconnect if not manually disconnected
+          if (!this.isManuallyDisconnected && this.reconnectAttempts < this.maxReconnectAttempts) {
+            setTimeout(() => this.connect(), 5000);
+          }
+        });
+      }
 
       // Start connection
-      await this.connection.start();
+      if (this.connection.state === SignalR.HubConnectionState.Disconnected) {
+        await this.connection.start();
+      } else if (this.connection.state !== SignalR.HubConnectionState.Connected) {
+        const connected = await this.waitForConnectedState();
+        if (!connected) {
+          throw new Error('SignalR connection is not ready');
+        }
+      }
+
       console.log('SignalR connected successfully');
       this.notifyStateChange(SignalR.HubConnectionState.Connected);
       this.reconnectAttempts = 0;
@@ -174,9 +261,10 @@ class MarketDataService {
    * Subscribe to market data for specific symbols
    */
   async subscribeToSymbols(symbols: string[], callback: MarketDataCallback): Promise<void> {
-    if (!this.connection || this.connection.state !== SignalR.HubConnectionState.Connected) {
-      console.warn('SignalR not connected, attempting to connect...');
-      await this.connect();
+    const connected = await this.ensureConnected();
+    if (!connected) {
+      console.warn('SignalR is not connected. Skip subscribeToSymbols for now.');
+      return;
     }
 
     // Add callback to subscribers
@@ -194,7 +282,6 @@ class MarketDataService {
       console.log('Subscribed to symbols:', symbols);
     } catch (error) {
       console.error('Failed to subscribe to symbols:', error);
-      throw error;
     }
   }
 
@@ -227,6 +314,10 @@ class MarketDataService {
         await this.connection.invoke('UnsubscribeFromSymbols', symbolsToUnsubscribe.map(s => s.toUpperCase()));
         console.log('Unsubscribed from symbols:', symbolsToUnsubscribe);
       } catch (error) {
+        if (this.isConnectionClosedInvocationError(error)) {
+          console.warn('Skip unsubscribe from symbols because connection was closed.');
+          return;
+        }
         console.error('Failed to unsubscribe from symbols:', error);
       }
     }
@@ -322,8 +413,10 @@ class MarketDataService {
     timeframe: string,
     callback: OhlcvCandleCallback,
   ): Promise<void> {
-    if (!this.connection || this.connection.state !== SignalR.HubConnectionState.Connected) {
-      await this.connect();
+    const connected = await this.ensureConnected();
+    if (!connected) {
+      console.warn(`[OHLCV] SignalR is not connected. Skip subscribe for ${ticker}:${timeframe}.`);
+      return;
     }
     const key: OhlcvKey = `${ticker.toUpperCase()}:${timeframe.toUpperCase()}`;
     if (!this.ohlcvSubscribers.has(key)) {
@@ -368,8 +461,10 @@ class MarketDataService {
    * Server pushes ReceiveRecentTrades (initial 20) then ReceiveTradeData per order.
    */
   async subscribeToTradeUpdates(ticker: string): Promise<void> {
-    if (!this.connection || this.connection.state !== SignalR.HubConnectionState.Connected) {
-      await this.connect();
+    const connected = await this.ensureConnected();
+    if (!connected) {
+      console.warn(`[Trade] SignalR is not connected. Skip subscribe for ${ticker}.`);
+      return;
     }
     try {
       await this.connection!.invoke('SubscribeToTradeUpdates', ticker.toUpperCase());
@@ -386,6 +481,10 @@ class MarketDataService {
     try {
       await this.connection.invoke('UnsubscribeFromTradeUpdates', ticker.toUpperCase());
     } catch (e) {
+      if (this.isConnectionClosedInvocationError(e)) {
+        console.warn(`[Trade] Skip unsubscribe for ${ticker} because connection was closed.`);
+        return;
+      }
       console.error('[Trade] Unsubscribe error:', e);
     }
   }
@@ -394,8 +493,10 @@ class MarketDataService {
    * Subscribe to live index updates for the given index codes.
    */
   async subscribeToIndices(codes: string[]): Promise<void> {
-    if (!this.connection || this.connection.state !== SignalR.HubConnectionState.Connected) {
-      await this.connect();
+    const connected = await this.ensureConnected();
+    if (!connected) {
+      console.warn('[Index] SignalR is not connected. Skip subscribeToIndices for now.');
+      return;
     }
     codes.forEach(c => this.subscribedIndexCodes.add(c.toUpperCase()));
     try {
@@ -414,6 +515,10 @@ class MarketDataService {
     try {
       await this.connection.invoke('UnsubscribeFromIndices', codes.map(c => c.toUpperCase()));
     } catch (e) {
+      if (this.isConnectionClosedInvocationError(e)) {
+        console.warn('[Index] Skip unsubscribe because connection was closed.');
+        return;
+      }
       console.error('[Index] Unsubscribe error:', e);
     }
   }
