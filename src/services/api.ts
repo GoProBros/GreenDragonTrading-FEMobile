@@ -146,14 +146,21 @@ export class ApiService {
       console.log('Response status:', response.status);
       console.log('Response content-type:', contentType);
       
-      let data: any;
+      let data: unknown = null;
       
       // Chỉ parse JSON nếu có content và là JSON
       if (hasJsonContent) {
         const text = await response.text();
         console.log('Response text:', text ? text.substring(0, 200) : 'empty');
         // Chỉ parse nếu có nội dung
-        data = text ? JSON.parse(text) : null;
+        if (text) {
+          try {
+            data = JSON.parse(text);
+          } catch (parseError) {
+            console.warn('Failed to parse response JSON:', parseError);
+            data = null;
+          }
+        }
       } else {
         data = null;
       }
@@ -187,32 +194,42 @@ export class ApiService {
           }
         }
         
-        console.error('API error:', data);
+        const errorPayload =
+          data && typeof data === 'object'
+            ? (data as { message?: string; validationErrors?: Record<string, string[]> })
+            : null;
+
+        // 4xx from backend can be expected business errors (e.g. wrong email/password).
+        console.warn(`API business error [${response.status}] ${endpoint}:`, errorPayload ?? data);
         
         // Return error response
         return {
           isSuccess: false,
-          message: data?.message || `HTTP error ${response.status}`,
-          data: null as any,
-          validationErrors: data?.validationErrors,
+          message: errorPayload?.message || `HTTP error ${response.status}`,
+          validationErrors: errorPayload?.validationErrors,
           responseTime: new Date().toISOString(),
         };
       }
 
       // Return success response
-      return data || {
+      return (data as ApiResponse<T>) || {
         isSuccess: true,
         message: 'Success',
-        data: null as any,
         responseTime: new Date().toISOString(),
       };
     } catch (error) {
+      // Network/runtime errors should be caught and converted to a standard ApiResponse.
       console.error('API request failed:', error);
       console.error('Error details:', {
         endpoint,
         message: error instanceof Error ? error.message : 'Unknown error',
       });
-      throw error;
+
+      return {
+        isSuccess: false,
+        message: error instanceof Error ? error.message : 'Đã xảy ra lỗi kết nối',
+        responseTime: new Date().toISOString(),
+      };
     }
   }
 

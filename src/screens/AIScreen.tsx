@@ -15,13 +15,16 @@ import {
   KeyboardAvoidingView,
   Platform,
   Animated,
-  Modal,
-  ScrollView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { StackNavigationProp } from '@react-navigation/stack';
 import * as chatService from '@/services/chatService';
 import type { LocalMessage, ChatSessionListItem } from '@/types/chat';
+import type { RootStackParamList } from '@/types';
 
 // ─── Typing Indicator ────────────────────────────────────────────────────────
 
@@ -168,129 +171,125 @@ const WelcomeCard: React.FC<{ onSelect: (q: string) => void }> = ({ onSelect }) 
   </View>
 );
 
-// ─── Sessions History Modal ───────────────────────────────────────────────────
-
-const SessionsModal: React.FC<{
-  visible: boolean;
-  sessions: ChatSessionListItem[];
-  activeId: number | null;
-  onSelect: (id: number) => void;
-  onClose: () => void;
-}> = ({ visible, sessions, activeId, onSelect, onClose }) => (
-  <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-    <TouchableOpacity
-      activeOpacity={1}
-      onPress={onClose}
-      style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }}
-    >
-      <TouchableOpacity activeOpacity={1} onPress={() => {}}>
-        <View style={{
-          backgroundColor: '#141420', borderTopLeftRadius: 24, borderTopRightRadius: 24,
-          paddingTop: 12, paddingBottom: 32, maxHeight: 480,
-        }}>
-          {/* Handle bar */}
-          <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: '#ffffff22', alignSelf: 'center', marginBottom: 16 }} />
-          <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700', paddingHorizontal: 20, marginBottom: 12 }}>
-            Lịch sử hội thoại
-          </Text>
-          <ScrollView showsVerticalScrollIndicator={false}>
-            {sessions.length === 0 ? (
-              <Text style={{ color: '#6b7280', textAlign: 'center', paddingVertical: 24, fontSize: 14 }}>
-                Chưa có hội thoại nào
-              </Text>
-            ) : (
-              sessions.map(s => {
-                const isActive = s.id === activeId;
-                const updatedAt = new Date(s.updatedAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: '2-digit' });
-                return (
-                  <TouchableOpacity
-                    key={s.id}
-                    onPress={() => onSelect(s.id)}
-                    style={{
-                      flexDirection: 'row', alignItems: 'center',
-                      paddingHorizontal: 20, paddingVertical: 14,
-                      backgroundColor: isActive ? 'rgba(124,58,237,0.12)' : 'transparent',
-                      borderLeftWidth: isActive ? 3 : 0,
-                      borderLeftColor: '#7c3aed',
-                    }}
-                  >
-                    <View style={{
-                      width: 36, height: 36, borderRadius: 18,
-                      backgroundColor: isActive ? '#7c3aed33' : '#1e1e2e',
-                      borderWidth: 1, borderColor: isActive ? '#7c3aed55' : '#ffffff11',
-                      alignItems: 'center', justifyContent: 'center', marginRight: 12,
-                    }}>
-                      <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-                        <Path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"
-                          fill={isActive ? '#a78bfa' : '#4b5563'} />
-                      </Svg>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        numberOfLines={1}
-                        style={{ color: isActive ? '#e9d5ff' : '#d1d5db', fontSize: 14, fontWeight: isActive ? '600' : '400' }}
-                      >
-                        {s.title || 'Hội thoại AI'}
-                      </Text>
-                      <Text style={{ color: '#4b5563', fontSize: 11, marginTop: 2 }}>{updatedAt}</Text>
-                    </View>
-                    {isActive && (
-                      <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
-                        <Path d="M5 12l5 5L20 7" stroke="#a78bfa" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                      </Svg>
-                    )}
-                  </TouchableOpacity>
-                );
-              })
-            )}
-          </ScrollView>
-        </View>
-      </TouchableOpacity>
-    </TouchableOpacity>
-  </Modal>
-);
-
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
 export const AIScreen: React.FC = () => {
+  const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
+  const insets = useSafeAreaInsets();
+  const tabBarHeight = useBottomTabBarHeight();
+  const composerBottomOffset = 12 + insets.bottom;
+  const bottomNavigationOffset = Math.max(
+    tabBarHeight,
+    (Platform.OS === 'ios' ? 92 : 80) + insets.bottom,
+  );
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [sessions, setSessions] = useState<ChatSessionListItem[]>([]);
   const [messages, setMessages] = useState<LocalMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSending, setIsSending] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
+  const [isPendingNew, setIsPendingNew] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const flatListRef = useRef<FlatList>(null);
+  const hasHydratedOnceRef = useRef(false);
 
   const loadSession = async (sid: number) => {
     const msgs = await chatService.getSessionDetail(sid);
     setSessionId(sid);
+    setIsPendingNew(false);
     setMessages(msgs);
+    await chatService.setPreferredAiSessionId(sid);
   };
+
+  const hydrateSessions = useCallback(async () => {
+    const list = await chatService.getAiSessions();
+    setSessions(list);
+
+    if (list.length > 0) {
+      const preferredSessionId = await chatService.getPreferredAiSessionId();
+      const preferredSession = preferredSessionId
+        ? list.find((session) => session.id === preferredSessionId)
+        : null;
+      const latestSession = [...list].sort(
+        (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+      )[0];
+
+      const nextSessionId = preferredSession?.id ?? latestSession.id;
+      await loadSession(nextSessionId);
+      return;
+    }
+
+    // Match web behavior: pending new chat and create session lazily on first send.
+    setSessionId(null);
+    setIsPendingNew(true);
+    setMessages([]);
+    await chatService.setPreferredAiSessionId(null);
+  }, []);
 
   // Load sessions on mount
   useEffect(() => {
     (async () => {
       setIsLoading(true);
+      setErrorMessage(null);
       try {
-        const list = await chatService.getAiSessions();
-        setSessions(list);
-        if (list.length > 0) {
-          await loadSession(list[0].id);
-        } else {
-          const session = await chatService.createSession();
-          if (session) {
-            setSessionId(session.id);
-            setSessions([{ id: session.id, title: session.title, sessionType: 0, participantCount: 1, creatorName: null, createdBy: null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }]);
-          }
-        }
+        await hydrateSessions();
       } catch (e) {
         console.error('[AI Chat] init error:', e);
+        setErrorMessage(e instanceof Error ? e.message : 'Không thể tải AI Chat. Vui lòng thử lại.');
       } finally {
+        hasHydratedOnceRef.current = true;
         setIsLoading(false);
       }
     })();
-  }, []);
+  }, [hydrateSessions]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasHydratedOnceRef.current) return undefined;
+
+      let isActive = true;
+
+      const syncSessionAfterHistorySelection = async () => {
+        const preferredSessionId = await chatService.getPreferredAiSessionId();
+        if (!isActive || !preferredSessionId || preferredSessionId === sessionId) return;
+
+        setIsLoading(true);
+        setErrorMessage(null);
+        try {
+          await hydrateSessions();
+        } catch (error) {
+          console.error('[AI Chat] focus sync error:', error);
+          setErrorMessage(error instanceof Error ? error.message : 'Không thể đồng bộ lịch sử hội thoại.');
+        } finally {
+          if (isActive) {
+            setIsLoading(false);
+          }
+        }
+      };
+
+      void syncSessionAfterHistorySelection();
+
+      return () => {
+        isActive = false;
+      };
+    }, [hydrateSessions, sessionId])
+  );
+
+  const handleRefreshSessions = useCallback(async () => {
+    if (isRefreshing || isLoading) return;
+
+    setIsRefreshing(true);
+    setErrorMessage(null);
+    try {
+      await hydrateSessions();
+    } catch (e) {
+      console.error('[AI Chat] refresh error:', e);
+      setErrorMessage(e instanceof Error ? e.message : 'Không thể làm mới hội thoại.');
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [hydrateSessions, isLoading, isRefreshing]);
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -300,38 +299,17 @@ export const AIScreen: React.FC = () => {
   }, [messages, isSending]);
 
   const handleNewChat = async () => {
-    setIsLoading(true);
-    try {
-      const session = await chatService.createSession();
-      if (session) {
-        const newItem: ChatSessionListItem = {
-          id: session.id, title: session.title, sessionType: 0,
-          participantCount: 1, creatorName: null, createdBy: null,
-          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-        };
-        setSessions(prev => [newItem, ...prev]);
-        setSessionId(session.id);
-        setMessages([]);
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleSelectSession = async (sid: number) => {
-    setShowHistory(false);
-    if (sid === sessionId) return;
-    setIsLoading(true);
-    try {
-      await loadSession(sid);
-    } finally {
-      setIsLoading(false);
-    }
+    setSessionId(null);
+    setMessages([]);
+    setIsPendingNew(true);
+    setErrorMessage(null);
+    await chatService.setPreferredAiSessionId(null);
   };
 
   const handleSend = useCallback(async (text?: string) => {
     const msg = (text ?? inputText).trim();
-    if (!msg || !sessionId || isSending) return;
+    if (!msg || isSending) return;
+    if (!sessionId && !isPendingNew) return;
 
     setInputText('');
     const tempId = Date.now();
@@ -340,7 +318,38 @@ export const AIScreen: React.FC = () => {
     setIsSending(true);
 
     try {
-      const result = await chatService.sendMessage(sessionId, msg);
+      let currentSessionId = sessionId;
+
+      if (isPendingNew) {
+        const sessionTitle = msg.length > 45 ? `${msg.slice(0, 45)}…` : msg;
+        const createdSession = await chatService.createSession(sessionTitle);
+        if (!createdSession) {
+          throw new Error('Không thể tạo hội thoại mới.');
+        }
+
+        const newSession: ChatSessionListItem = {
+          id: createdSession.id,
+          title: sessionTitle,
+          sessionType: createdSession.sessionType,
+          participantCount: 1,
+          creatorName: null,
+          createdBy: createdSession.createdBy,
+          createdAt: createdSession.createdAt,
+          updatedAt: createdSession.updatedAt,
+        };
+
+        setSessions((prev) => [newSession, ...prev]);
+        setSessionId(createdSession.id);
+        setIsPendingNew(false);
+        await chatService.setPreferredAiSessionId(createdSession.id);
+        currentSessionId = createdSession.id;
+      }
+
+      if (!currentSessionId) {
+        throw new Error('Không tìm thấy hội thoại để gửi tin nhắn.');
+      }
+
+      const result = await chatService.sendMessage(currentSessionId, msg);
       if (result) {
         setMessages(prev => {
           const without = prev.filter(m => m.id !== tempId);
@@ -349,17 +358,29 @@ export const AIScreen: React.FC = () => {
       }
     } catch (e) {
       console.error('[AI Chat] send error:', e);
-      setMessages(prev => prev.filter(m => m.id !== tempId));
+      const fallbackAiMsg: LocalMessage = {
+        id: Date.now() + 1,
+        role: 'assistant',
+        content: 'Xin lỗi, tôi chưa thể trả lời lúc này. Vui lòng thử lại sau.',
+        createdAt: new Date().toISOString(),
+      };
+      setMessages(prev => {
+        const without = prev.filter(m => m.id !== tempId);
+        return [...without, fallbackAiMsg];
+      });
+      setErrorMessage(e instanceof Error ? e.message : 'Không thể gửi tin nhắn.');
     } finally {
       setIsSending(false);
     }
-  }, [inputText, sessionId, isSending]);
+  }, [inputText, sessionId, isSending, isPendingNew]);
 
   const renderItem = useCallback(({ item }: { item: LocalMessage }) => (
     <MessageBubble msg={item} />
   ), []);
 
-  const activeTitle = sessions.find(s => s.id === sessionId)?.title || 'AI Assistant';
+  const activeTitle = isPendingNew
+    ? 'Đoạn chat mới'
+    : sessions.find((s) => s.id === sessionId)?.title || 'AI Assistant';
 
   return (
     <View style={{ flex: 1, backgroundColor: '#0d0d0d' }}>
@@ -374,7 +395,7 @@ export const AIScreen: React.FC = () => {
       }}>
         {/* Left: avatar + title */}
         <TouchableOpacity
-          onPress={() => setShowHistory(true)}
+          onPress={() => navigation.navigate('AIChatHistory', { activeSessionId: sessionId ?? undefined })}
           style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 12 }}
         >
           <LinearGradient
@@ -401,7 +422,6 @@ export const AIScreen: React.FC = () => {
           </View>
         </TouchableOpacity>
 
-        {/* New Chat button */}
         <TouchableOpacity
           onPress={handleNewChat}
           style={{
@@ -417,6 +437,28 @@ export const AIScreen: React.FC = () => {
       </View>
 
       {/* ── Messages ── */}
+      {errorMessage && (
+        <View style={{
+          marginHorizontal: 12,
+          marginTop: 10,
+          borderRadius: 10,
+          borderWidth: 1,
+          borderColor: 'rgba(239,68,68,0.35)',
+          backgroundColor: 'rgba(127,29,29,0.2)',
+          paddingHorizontal: 12,
+          paddingVertical: 10,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+        }}>
+          <Text style={{ color: '#fecaca', fontSize: 12, flex: 1 }}>{errorMessage}</Text>
+          <TouchableOpacity onPress={handleRefreshSessions}>
+            <Text style={{ color: '#fca5a5', fontSize: 12, fontWeight: '700' }}>Thử lại</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {isLoading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="large" color="#7c3aed" />
@@ -434,6 +476,8 @@ export const AIScreen: React.FC = () => {
           ListFooterComponent={isSending ? <TypingIndicator /> : null}
           showsVerticalScrollIndicator={false}
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
+          onRefresh={handleRefreshSessions}
+          refreshing={isRefreshing}
         />
       )}
 
@@ -441,10 +485,11 @@ export const AIScreen: React.FC = () => {
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
+        style={{ marginBottom: bottomNavigationOffset }}
       >
         <View style={{
           flexDirection: 'row', alignItems: 'flex-end',
-          paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12,
+          paddingHorizontal: 12, paddingTop: 10, paddingBottom: composerBottomOffset,
           borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.05)',
           backgroundColor: '#0d0d0d',
           gap: 8,
@@ -461,7 +506,7 @@ export const AIScreen: React.FC = () => {
             <TextInput
               value={inputText}
               onChangeText={setInputText}
-              placeholder="Hỏi về thị trường chứng khoán..."
+              placeholder="Nhập prompt cho AI..."
               placeholderTextColor="#4b5563"
               style={{ color: '#f9fafb', fontSize: 15, lineHeight: 22, padding: 0 }}
               multiline
@@ -473,7 +518,7 @@ export const AIScreen: React.FC = () => {
           </View>
           <TouchableOpacity
             onPress={() => handleSend()}
-            disabled={!inputText.trim() || isSending || isLoading || !sessionId}
+            disabled={!inputText.trim() || isSending || isLoading || (!sessionId && !isPendingNew)}
             style={{ width: 44, height: 44, borderRadius: 22, overflow: 'hidden' }}
           >
             <LinearGradient
@@ -491,14 +536,6 @@ export const AIScreen: React.FC = () => {
         </View>
       </KeyboardAvoidingView>
 
-      {/* ── Sessions History Modal ── */}
-      <SessionsModal
-        visible={showHistory}
-        sessions={sessions}
-        activeId={sessionId}
-        onSelect={handleSelectSession}
-        onClose={() => setShowHistory(false)}
-      />
     </View>
   );
 };

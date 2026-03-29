@@ -21,6 +21,9 @@ export type RootStackParamList = {
   Notification: undefined;
   UserProfile: undefined;
   AddModule: undefined;
+  AIChatHistory: {
+    activeSessionId?: number;
+  };
   News: undefined;
   StockDetail: {
     ticker: string;

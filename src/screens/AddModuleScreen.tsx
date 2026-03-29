@@ -30,6 +30,14 @@ interface Module {
   image: number;
 }
 
+const MODULES_WITH_DATA = new Set<string>([
+  'global-stock-chart',
+  'news',
+  'session-info',
+  'order-matching',
+  'heatmap',
+]);
+
 // Import all images at the top level
 // ✓ All 15 images working!
 const ModuleImages = {
@@ -117,6 +125,7 @@ interface ModuleCardProps {
 const ModuleCard: React.FC<ModuleCardProps> = ({ module, index, onAdd }) => {
   const isLeft = index % 2 === 0;
   const [imageError, setImageError] = React.useState(false);
+  const isAvailable = MODULES_WITH_DATA.has(module.id);
 
   return (
     <View
@@ -156,17 +165,29 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ module, index, onAdd }) => {
           </Text>
 
           {/* Add Button */}
-          <TouchableOpacity onPress={() => onAdd(module)} className="overflow-hidden rounded-lg">
+          <TouchableOpacity
+            onPress={() => {
+              if (isAvailable) onAdd(module);
+            }}
+            className="overflow-hidden rounded-lg"
+            disabled={!isAvailable}
+          >
             <LinearGradient
-              colors={['#22c55e', '#16a34a']}
+              colors={isAvailable ? ['#22c55e', '#16a34a'] : ['#3f3f46', '#2a2a2a']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               className="flex-row items-center justify-center py-2.5"
             >
-              <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" style={{ marginRight: 6 }}>
-                <Path d="M12 5v14m-7-7h14" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" />
-              </Svg>
-              <Text className="text-[13px] font-bold text-white">Thêm</Text>
+              {isAvailable ? (
+                <>
+                  <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" style={{ marginRight: 6 }}>
+                    <Path d="M12 5v14m-7-7h14" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" />
+                  </Svg>
+                  <Text className="text-[13px] font-bold text-white">Thêm</Text>
+                </>
+              ) : (
+                <Text className="text-[13px] font-bold text-gray-300">Sắp ra mắt</Text>
+              )}
             </LinearGradient>
           </TouchableOpacity>
         </View>

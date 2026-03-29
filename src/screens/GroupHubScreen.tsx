@@ -6,9 +6,7 @@ import React from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   StatusBar,
-  SafeAreaView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Primary } from '@/constants';
@@ -16,37 +14,15 @@ import { Primary } from '@/constants';
 export const GroupHubScreen: React.FC = () => {
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" />
-      <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" translucent={false} />
+      <View style={{ flex: 1, backgroundColor: '#0d0d0d' }}>
         <LinearGradient
           colors={['#0d0d0d', '#1a1a1a']}
-          style={styles.gradient}
+          style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
         >
-          <View style={styles.content}>
-            <Text style={styles.placeholder}>Group Hub Content</Text>
-          </View>
+          <Text style={{ color: Primary[400], fontSize: 24, fontWeight: '700' }}>Sắp ra mắt</Text>
         </LinearGradient>
-      </SafeAreaView>
+      </View>
     </>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0d0d0d',
-  },
-  gradient: {
-    flex: 1,
-  },
-  content: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  placeholder: {
-    fontSize: 24,
-    fontWeight: '600',
-    color: Primary[400],
-  },
-});
