@@ -41,3 +41,6 @@ yarn-error.log*
 # TypeScript
 *.tsbuildinfo
 
+# AI / Copilot instructions
+.github/
+

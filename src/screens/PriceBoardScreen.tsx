@@ -3,7 +3,7 @@
  * Hiển thị danh sách cổ phiếu với giá và biến động
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -24,7 +24,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { useWatchlist, useMarketData } from '@/context';
 import { AddTickerModal } from '@/components/modals/AddTickerModal';
-import { fetchLiveIndices, INDEX_CODES } from '@/services/indexService';
+import { fetchAllMarketIndices, fetchLiveIndices, type MarketIndexInfo } from '@/services/indexService';
 import marketDataService from '@/services/marketDataService';
 import type { LiveIndexData } from '@/types/marketData';
 
@@ -53,13 +53,18 @@ const MOCK_STOCKS: StockData[] = [
 
 const TABS = ['Danh mục', 'Thị trường', 'Phái sinh', 'Chứng quyền', 'ETF'];
 
-const DISPLAY_INDICES = [
-  { code: 'VNINDEX', label: 'VNI' },
-  { code: 'VN30', label: 'VN30' },
-  { code: 'HNXINDEX', label: 'HNX' },
-  { code: 'HNX30', label: 'HNX30' },
-  { code: 'HNXUPCOMINDEX', label: 'UPCOM' },
-];
+
+
+function normalizeIndexCode(rawCode: string | undefined): string {
+  const code = (rawCode || '').toUpperCase().replace(/\s+/g, '');
+  if (!code) return '';
+
+  if (code === 'VN-INDEX') return 'VNINDEX';
+  if (code === 'HNX-INDEX') return 'HNXINDEX';
+  if (code === 'UPCOM' || code === 'UPCOMINDEX') return 'HNXUPCOMINDEX';
+
+  return code;
+}
 
 /** Format totalMatchVal (VND) → e.g. "28.92K Tỷ" or "856.3 Tỷ" */
 function formatIndexVal(val: number): string {
@@ -87,6 +92,7 @@ export const PriceBoardScreen: React.FC = () => {
   
   const [activeTab, setActiveTab] = useState(0);
   const [selectedWatchlistId, setSelectedWatchlistId] = useState<number | null>(null);
+  const [indexList, setIndexList] = useState<MarketIndexInfo[]>([]);
   const [indexData, setIndexData] = useState<Map<string, LiveIndexData>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
@@ -95,29 +101,88 @@ export const PriceBoardScreen: React.FC = () => {
   const [showAddTickerModal, setShowAddTickerModal] = useState(false);
   const [newWatchlistName, setNewWatchlistName] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+  const [isIndexLoading, setIsIndexLoading] = useState(true);
+  const indexMountedRef = useRef(true);
 
-  // Fetch initial index snapshots, then subscribe to live updates
+  const loadInitialIndices = useCallback(async () => {
+    try {
+      setIsIndexLoading(true);
+
+      // Step 1: fetch all indices from DB
+      const allIndices = await fetchAllMarketIndices().catch((err: unknown) => {
+        console.warn('[Index] fetchAllMarketIndices failed:', err instanceof Error ? err.message : String(err));
+        return [] as MarketIndexInfo[];
+      });
+
+      if (!indexMountedRef.current) return;
+      setIndexList(allIndices);
+
+      const codes = allIndices.map(i => i.code);
+      if (codes.length === 0) return;
+
+      // Step 2: fetch live snapshots for those codes
+      const snapshots = await fetchLiveIndices(codes).catch((err: unknown) => {
+        console.warn('[Index] fetchLiveIndices failed:', err instanceof Error ? err.message : String(err));
+        return [] as LiveIndexData[];
+      });
+
+      if (!indexMountedRef.current) return;
+
+      const dataMap = new Map<string, LiveIndexData>();
+      snapshots.forEach(item => {
+        const code = normalizeIndexCode(item.code);
+        if (code) dataMap.set(code, { ...item, code });
+      });
+      setIndexData(dataMap);
+    } finally {
+      if (indexMountedRef.current) setIsIndexLoading(false);
+    }
+  }, []);
+
+  // Web-like flow: initial REST load, then periodic retry when empty
   useEffect(() => {
-    fetchLiveIndices(INDEX_CODES).then(items => {
-      const map = new Map<string, LiveIndexData>();
-      items.forEach(item => map.set(item.code, item));
-      setIndexData(map);
+    indexMountedRef.current = true;
+    loadInitialIndices();
+    return () => {
+      indexMountedRef.current = false;
+    };
+  }, [loadInitialIndices]);
+
+  useEffect(() => {
+    if (indexData.size > 0) return;
+    const retryId = setInterval(() => {
+      if (indexMountedRef.current && indexData.size === 0) {
+        loadInitialIndices();
+      }
+    }, 15000);
+
+    return () => clearInterval(retryId);
+  }, [indexData.size, loadInitialIndices]);
+
+  // SignalR subscription — runs after indexList is populated
+  useEffect(() => {
+    if (indexList.length === 0) return;
+
+    const codes = indexList.map(i => i.code);
+    marketDataService.subscribeToIndices(codes).catch(err => {
+      console.error('[Index] subscribeToIndices failed:', err);
     });
 
-    marketDataService.subscribeToIndices(INDEX_CODES);
     const unsub = marketDataService.onIndexDataReceived((update: LiveIndexData) => {
+      const code = normalizeIndexCode(update.code);
+      if (!code) return;
       setIndexData(prev => {
         const next = new Map(prev);
-        next.set(update.code, update);
+        next.set(code, { ...update, code });
         return next;
       });
     });
 
     return () => {
-      marketDataService.unsubscribeFromIndices(INDEX_CODES);
+      marketDataService.unsubscribeFromIndices(codes).catch(() => {});
       unsub();
     };
-  }, []);
+  }, [indexList]);
 
   // Load first watchlist when component mounts or watchlists change
   useEffect(() => {
@@ -399,38 +464,49 @@ export const PriceBoardScreen: React.FC = () => {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ paddingHorizontal: 16 }}
             >
-              {DISPLAY_INDICES.map(({ code, label }) => {
+              {indexList.map(({ code, name }) => {
                 const item = indexData.get(code);
                 const isUp = (item?.change ?? 0) > 0;
                 const isDown = (item?.change ?? 0) < 0;
-                const arrowColor = isUp ? Stock.increase : isDown ? Stock.decrease : Neutral.gray400;
-                const ratioText = item
-                  ? `${Math.abs(item.ratioChange).toFixed(2)}%`
-                  : '--';
-                const valText = item ? formatIndexVal(item.totalMatchVal) : '--';
+                const priceColor = isUp ? Stock.increase : isDown ? Stock.decrease : '#ffffff';
+                const changeColor = isUp ? Stock.increase : isDown ? Stock.decrease : Neutral.gray400;
                 const priceText = item
                   ? item.indexValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                   : '--';
+                const changeText = item ? item.change.toFixed(2) : '--';
+                const ratioText = item ? `${item.ratioChange.toFixed(2)}%` : '--';
+                const valText = item ? formatIndexVal(item.totalMatchVal) : '--';
+                const displayName = name.replace(/^chỉ số\s*/i, '').trim();
                 return (
-                  <View key={code} className="bg-white/[0.05] rounded-xl p-3.5 mr-3 min-w-[140px] border border-white/[0.08]">
-                    <Text className="text-[11px] text-gray-500 mb-0.5">{valText}</Text>
-                    <Text className="text-[13px] font-semibold text-gray-400 mb-1.5">{label}</Text>
-                    <View className="flex-row items-center justify-between">
-                      <Text className="text-base font-bold" style={{ color: isUp ? Stock.increase : isDown ? Stock.decrease : 'white' }}>{priceText}</Text>
-                      <View className="flex-row items-center">
-                        {isUp && (
-                          <Svg width={10} height={10} viewBox="0 0 10 10" style={{ marginRight: 2 }}>
-                            <Path d="M5 0L9 8H1L5 0Z" fill={arrowColor} />
-                          </Svg>
-                        )}
-                        {isDown && (
-                          <Svg width={10} height={10} viewBox="0 0 10 10" style={{ marginRight: 2 }}>
-                            <Path d="M5 10L1 2H9L5 10Z" fill={arrowColor} />
-                          </Svg>
-                        )}
-                        <Text className="text-xs font-semibold" style={{ color: arrowColor }}>{ratioText}</Text>
-                      </View>
+                  <View
+                    key={code}
+                    style={{
+                      backgroundColor: 'rgba(255,255,255,0.05)',
+                      borderRadius: 10,
+                      marginRight: 8,
+                      minWidth: 138,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      alignItems: 'center',
+                    }}
+                  >
+                    {/* Hàng 1: tên + khối lượng */}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 5 }}>
+                      <Text style={{ fontSize: 12, color: '#ffffff', fontWeight: '700', marginRight: 5 }} numberOfLines={1}>
+                        {displayName}
+                      </Text>
+                      <Text style={{ fontSize: 10, color: '#ffffff', flexShrink: 1 }} numberOfLines={1}>
+                        {valText}
+                      </Text>
                     </View>
+                    {/* Hàng 2: giá */}
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: priceColor, letterSpacing: -0.2, marginBottom: 4 }}>
+                      {priceText}
+                    </Text>
+                    {/* Hàng 3: thay đổi  phần trăm */}
+                    <Text style={{ fontSize: 11, fontWeight: '600', color: changeColor }}>
+                      {changeText}{'  '}{ratioText}
+                    </Text>
                   </View>
                 );
               })}

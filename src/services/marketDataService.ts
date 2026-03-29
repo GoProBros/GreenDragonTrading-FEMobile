@@ -6,8 +6,9 @@
 import * as SignalR from '@microsoft/signalr';
 import { MarketSymbolDto, RecentTradeDto, LiveIndexData } from '../types/marketData';
 import { OhlcvCandle, parseOhlcvCandle } from './ohlcvService';
+import { EXPO_PUBLIC_API_URL } from '@env';
 
-const SIGNALR_HUB_URL = 'https://chung-khoan-api.techleaf.pro/hubs/marketdata';
+const SIGNALR_HUB_URL = `${EXPO_PUBLIC_API_URL ?? 'https://chung-khoan-api.techleaf.pro'}/hubs/marketdata`;
 
 type MarketDataCallback = (data: MarketSymbolDto) => void;
 export type OhlcvCandleCallback = (candle: OhlcvCandle) => void;

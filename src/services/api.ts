@@ -5,8 +5,9 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiResponse } from '../types/auth';
+import { EXPO_PUBLIC_API_URL } from '@env';
 
-const API_BASE_URL = 'https://chung-khoan-api.techleaf.pro/api/v1'; 
+const API_BASE_URL = `${EXPO_PUBLIC_API_URL ?? 'https://chung-khoan-api.techleaf.pro'}/api/v1`;
 
 export class ApiService {
   private static instance: ApiService;
