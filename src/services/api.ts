@@ -200,7 +200,7 @@ export class ApiService {
             : null;
 
         // 4xx from backend can be expected business errors (e.g. wrong email/password).
-        console.warn(`API business error [${response.status}] ${endpoint}:`, errorPayload ?? data);
+        console.log(`API business error [${response.status}] ${endpoint}:`, errorPayload?.message ?? response.status);
         
         // Return error response
         return {

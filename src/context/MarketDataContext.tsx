@@ -36,7 +36,7 @@ export const MarketDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       try {
         await marketDataService.connect();
       } catch (error) {
-        console.error('Failed to initialize market data connection:', error);
+        console.log('Failed to initialize market data connection:', error instanceof Error ? error.message : error);
       }
     };
 
@@ -44,7 +44,6 @@ export const MarketDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     // Subscribe to connection state changes
     const unsubscribe = marketDataService.onConnectionStateChange((state) => {
-      console.log('Connection state changed:', state);
       setConnectionState(state);
     });
 

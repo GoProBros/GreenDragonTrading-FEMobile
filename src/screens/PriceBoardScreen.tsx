@@ -53,7 +53,7 @@ const MOCK_STOCKS: StockData[] = [
   
 ];
 
-const TABS = ['Danh mục', 'Thị trường', 'Phái sinh', 'Chứng quyền', 'ETF'];
+const TABS = ['Danh mục', 'Thị trường'];
 
 type MarketFilter = 'HOSE' | 'VN30' | 'HNX' | 'HNX30' | 'UPCOM';
 
@@ -102,11 +102,16 @@ function areStringArraysEqual(a: string[], b: string[]): boolean {
 export const PriceBoardScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<any>>();
   const { 
-    watchlists, 
-    isLoading: watchlistLoading, 
+    watchlists,
+    isLoading: watchlistLoading,
+    isFetched: watchlistFetched,
+    error: watchlistError,
+    actionError: watchlistActionError,
+    clearActionError: clearWatchlistActionError,
     selectedWatchlist,
     selectedWatchlistId,
     selectWatchlist,
+    fetchWatchlists,
     fetchWatchlistById,
     createWatchlist,
     deleteWatchlist,
@@ -114,6 +119,9 @@ export const PriceBoardScreen: React.FC = () => {
     removeTickerFromWatchlist,
     clearSelectedWatchlist,
   } = useWatchlist();
+
+  // Show alert for CRUD operation errors (create/update/delete)
+  // — handled via custom modal below, no useEffect needed
 
   const { subscribeToSymbols, unsubscribeFromSymbols, getSymbolData } = useMarketData();
   
@@ -828,12 +836,41 @@ export const PriceBoardScreen: React.FC = () => {
           {/* Stock List */}
           {activeTab === 0 ? (
             // Watchlist tab content
-            watchlistLoading ? (
+            !watchlistFetched ? (
+              // First-fetch guard: show spinner until we know what data exists
               <View className="flex-1 items-center justify-center">
                 <ActivityIndicator size="large" color={Primary[400]} />
                 <Text className="text-gray-400 mt-4">Đang tải...</Text>
               </View>
+            ) : watchlistError && watchlists.length === 0 ? (
+              // Error state — fetch failed and no cached data
+              <View className="flex-1 items-center justify-center px-6">
+                <View className="w-24 h-24 rounded-full bg-white/[0.05] items-center justify-center mb-6">
+                  <Svg width={48} height={48} viewBox="0 0 24 24" fill="none">
+                    <Path
+                      d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
+                      fill="#ef4444"
+                    />
+                  </Svg>
+                </View>
+                <Text className="text-xl font-bold text-white mb-2">Không thể tải danh mục</Text>
+                <Text className="text-center text-gray-400 mb-6">{watchlistError}</Text>
+                <TouchableOpacity
+                  className="overflow-hidden rounded-xl"
+                  onPress={() => void fetchWatchlists()}
+                >
+                  <LinearGradient
+                    colors={['#dc2626', '#ef4444']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    className="px-8 py-4"
+                  >
+                    <Text className="text-[16px] font-semibold text-white">Thử lại</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
             ) : watchlists.length === 0 ? (
+              // Truly empty — user has no watchlists
               <View className="flex-1 items-center justify-center px-6">
                 <View className="w-24 h-24 rounded-full bg-white/[0.05] items-center justify-center mb-6">
                   <Svg width={48} height={48} viewBox="0 0 24 24" fill="none">
@@ -893,8 +930,8 @@ export const PriceBoardScreen: React.FC = () => {
                 <Text className="text-center text-gray-400">Thêm mã cổ phiếu vào danh mục này</Text>
               </View>
             )
-          ) : activeTab === 1 ? (
-            // Market screener tab
+          ) : (
+            // Market screener tab (activeTab === 1)
             isMarketLoading ? (
               <View className="flex-1 items-center justify-center">
                 <ActivityIndicator size="large" color={Primary[400]} />
@@ -919,11 +956,6 @@ export const PriceBoardScreen: React.FC = () => {
                 onViewableItemsChanged={onMarketViewableItemsChangedRef.current}
               />
             )
-          ) : (
-            // Other tabs (Derivatives, etc.) - placeholder
-            <View className="flex-1 items-center justify-center">
-              <Text className="text-gray-500">Sắp ra mắt</Text>
-            </View>
           )}
         </LinearGradient>
 
@@ -944,9 +976,40 @@ export const PriceBoardScreen: React.FC = () => {
                 {/* Handle bar */}
                 <View className="w-12 h-1.5 bg-white/[0.15] rounded-full self-center mb-4" />
                 
-                <Text className="text-xl font-bold text-white px-6 mb-4">Chọn danh mục</Text>
+                <Text className="text-xl font-bold text-white px-6 mb-3">Chọn danh mục</Text>
+
+                {/* Create new — always visible at the top */}
+                <TouchableOpacity
+                  onPress={() => {
+                    setShowWatchlistPicker(false);
+                    setShowCreateWatchlist(true);
+                  }}
+                  className="mx-4 mb-3 rounded-xl overflow-hidden"
+                >
+                  <LinearGradient
+                    colors={['#16a34a', '#14b8a6']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    className="flex-row items-center px-4 py-3"
+                  >
+                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" style={{ marginRight: 8 }}>
+                      <Path
+                        d="M12 5v14m-7-7h14"
+                        stroke="#ffffff"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                      />
+                    </Svg>
+                    <Text className="text-[15px] font-semibold text-white">Tạo danh mục mới</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+
+                {/* Divider */}
+                {watchlists.length > 0 && (
+                  <View className="mx-4 mb-1 border-t border-white/[0.06]" />
+                )}
                 
-                <ScrollView className="max-h-96">
+                <ScrollView className="max-h-80">
                   {watchlists.map((watchlist) => (
                     <TouchableOpacity
                       key={watchlist.id}
@@ -969,31 +1032,6 @@ export const PriceBoardScreen: React.FC = () => {
                       </View>
                     </TouchableOpacity>
                   ))}
-                  
-                  {/* Create New Watchlist Button */}
-                  <TouchableOpacity
-                    onPress={() => {
-                      setShowWatchlistPicker(false);
-                      setShowCreateWatchlist(true);
-                    }}
-                    className="px-6 py-4 border-t border-white/[0.1] mt-2"
-                  >
-                    <View className="flex-row items-center">
-                      <View className="w-10 h-10 rounded-full bg-white/[0.08] items-center justify-center mr-3">
-                        <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-                          <Path
-                            d="M12 5v14m-7-7h14"
-                            stroke={Primary[400]}
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                          />
-                        </Svg>
-                      </View>
-                      <Text className="text-[16px] font-semibold" style={{ color: Primary[400] }}>
-                        Tạo danh mục mới
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
                 </ScrollView>
               </View>
             </TouchableOpacity>
@@ -1074,6 +1112,63 @@ export const PriceBoardScreen: React.FC = () => {
           onAddTicker={handleAddTickerToWatchlist}
           existingTickers={selectedWatchlist?.tickers || []}
         />
+
+        {/* Action Error Modal */}
+        <Modal
+          visible={!!watchlistActionError}
+          transparent
+          animationType="fade"
+          onRequestClose={clearWatchlistActionError}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={clearWatchlistActionError}
+            className="flex-1 bg-black/70 justify-center items-center px-6"
+          >
+            <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()} className="w-full">
+              <View
+                style={{ backgroundColor: '#1e1e2e', borderRadius: 20, padding: 24, borderWidth: 1, borderColor: 'rgba(239,68,68,0.25)' }}
+              >
+                {/* Icon */}
+                <View style={{ alignItems: 'center', marginBottom: 16 }}>
+                  <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(239,68,68,0.12)', alignItems: 'center', justifyContent: 'center' }}>
+                    <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
+                      <Path
+                        d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
+                        fill="#ef4444"
+                      />
+                    </Svg>
+                  </View>
+                </View>
+
+                {/* Title */}
+                <Text style={{ color: '#ffffff', fontSize: 17, fontWeight: '700', textAlign: 'center', marginBottom: 8 }}>
+                  Không thể thực hiện
+                </Text>
+
+                {/* Message */}
+                <Text style={{ color: '#9ca3af', fontSize: 14, textAlign: 'center', lineHeight: 20, marginBottom: 24 }}>
+                  {watchlistActionError}
+                </Text>
+
+                {/* Close button */}
+                <TouchableOpacity
+                  onPress={clearWatchlistActionError}
+                  style={{ borderRadius: 12, overflow: 'hidden' }}
+                >
+                  <LinearGradient
+                    colors={['#dc2626', '#ef4444']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{ paddingVertical: 13, alignItems: 'center' }}
+                  >
+                    <Text style={{ color: '#ffffff', fontSize: 15, fontWeight: '600' }}>Đã hiểu</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Modal>
       </SafeAreaView>
     </>
   );

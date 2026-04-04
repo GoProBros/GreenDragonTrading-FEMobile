@@ -17,7 +17,12 @@ import { useAuth } from './AuthContext';
 interface WatchlistContextType {
   watchlists: WatchListListItemDto[];
   isLoading: boolean;
+  isFetched: boolean;
+  /** Set only by fetch operations — used to show the load-error screen */
   error: string | null;
+  /** Set by CRUD operations (create/update/delete) — cleared after reading */
+  actionError: string | null;
+  clearActionError: () => void;
   selectedWatchlist: WatchListDto | null;
   selectedWatchlistId: number | null;
   
@@ -42,7 +47,9 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [selectedWatchlist, setSelectedWatchlist] = useState<WatchListDto | null>(null);
   const [selectedWatchlistId, setSelectedWatchlistId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isFetched, setIsFetched] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const getSelectedWatchlistStorageKey = () => {
     if (!user?.id) return null;
@@ -90,6 +97,8 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setWatchlists([]);
       setSelectedWatchlist(null);
       setSelectedWatchlistId(null);
+      setIsFetched(false);
+      setError(null);
     }
   }, [isAuthenticated]);
 
@@ -147,6 +156,7 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       console.error('Error fetching watchlists:', err);
     } finally {
       setIsLoading(false);
+      setIsFetched(true);
     }
   };
 
@@ -172,18 +182,17 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const createWatchlist = async (data: CreateWatchListRequest): Promise<boolean> => {
     setIsLoading(true);
-    setError(null);
     try {
       const response = await watchlistService.createWatchList(data);
       if (response.isSuccess) {
         await fetchWatchlists(); // Refresh list
         return true;
       } else {
-        setError(response.message || 'Không thể tạo watchlist');
+        setActionError(response.message || 'Không thể tạo watchlist');
         return false;
       }
     } catch (err) {
-      setError('Đã xảy ra lỗi khi tạo watchlist');
+      setActionError('Đã xảy ra lỗi khi tạo watchlist');
       console.error('Error creating watchlist:', err);
       return false;
     } finally {
@@ -193,7 +202,6 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const updateWatchlist = async (data: UpdateWatchListRequest): Promise<boolean> => {
     setIsLoading(true);
-    setError(null);
     try {
       const response = await watchlistService.updateWatchList(data);
       if (response.isSuccess) {
@@ -203,11 +211,11 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
         return true;
       } else {
-        setError(response.message || 'Không thể cập nhật watchlist');
+        setActionError(response.message || 'Không thể cập nhật watchlist');
         return false;
       }
     } catch (err) {
-      setError('Đã xảy ra lỗi khi cập nhật watchlist');
+      setActionError('Đã xảy ra lỗi khi cập nhật watchlist');
       console.error('Error updating watchlist:', err);
       return false;
     } finally {
@@ -217,7 +225,6 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const deleteWatchlist = async (id: number): Promise<boolean> => {
     setIsLoading(true);
-    setError(null);
     try {
       const response = await watchlistService.deleteWatchList(id);
       if (response.isSuccess) {
@@ -227,11 +234,11 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
         return true;
       } else {
-        setError(response.message || 'Không thể xóa watchlist');
+        setActionError(response.message || 'Không thể xóa watchlist');
         return false;
       }
     } catch (err) {
-      setError('Đã xảy ra lỗi khi xóa watchlist');
+      setActionError('Đã xảy ra lỗi khi xóa watchlist');
       console.error('Error deleting watchlist:', err);
       return false;
     } finally {
@@ -241,7 +248,6 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const addTickerToWatchlist = async (watchlistId: number, ticker: string): Promise<boolean> => {
     setIsLoading(true);
-    setError(null);
     try {
       const response = await watchlistService.addTickerToWatchList(watchlistId, ticker);
       if (response.isSuccess) {
@@ -251,11 +257,11 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
         return true;
       } else {
-        setError(response.message || 'Không thể thêm mã vào watchlist');
+        setActionError(response.message || 'Không thể thêm mã vào watchlist');
         return false;
       }
     } catch (err) {
-      setError('Đã xảy ra lỗi khi thêm mã vào watchlist');
+      setActionError('Đã xảy ra lỗi khi thêm mã vào watchlist');
       console.error('Error adding ticker:', err);
       return false;
     } finally {
@@ -265,7 +271,6 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const removeTickerFromWatchlist = async (watchlistId: number, ticker: string): Promise<boolean> => {
     setIsLoading(true);
-    setError(null);
     try {
       const response = await watchlistService.removeTickerFromWatchList(watchlistId, ticker);
       if (response.isSuccess) {
@@ -275,11 +280,11 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
         return true;
       } else {
-        setError(response.message || 'Không thể xóa mã khỏi watchlist');
+        setActionError(response.message || 'Không thể xóa mã khỏi watchlist');
         return false;
       }
     } catch (err) {
-      setError('Đã xảy ra lỗi khi xóa mã khỏi watchlist');
+      setActionError('Đã xảy ra lỗi khi xóa mã khỏi watchlist');
       console.error('Error removing ticker:', err);
       return false;
     } finally {
@@ -293,6 +298,8 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     void persistSelectedWatchlistId(null);
   };
 
+  const clearActionError = () => setActionError(null);
+
   const selectWatchlist = async (id: number): Promise<void> => {
     await fetchWatchlistById(id);
   };
@@ -300,7 +307,10 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const value: WatchlistContextType = {
     watchlists,
     isLoading,
+    isFetched,
     error,
+    actionError,
+    clearActionError,
     selectedWatchlist,
     selectedWatchlistId,
     fetchWatchlists,

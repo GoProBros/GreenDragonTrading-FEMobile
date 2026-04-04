@@ -12,7 +12,7 @@ import {
   AIChatHistoryScreen,
 } from '@/screens';
 import { RootStackParamList, AuthStackParamList } from '@/types';
-import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { useAuth } from '@/context/AuthContext';
 
 const RootStack = createStackNavigator<RootStackParamList>();
 const AuthStack = createStackNavigator<AuthStackParamList>();
@@ -49,10 +49,8 @@ const RootNavigatorContent: React.FC = () => {
 
 export const RootNavigator: React.FC = () => {
   return (
-    <AuthProvider>
-      <NavigationContainer>
-        <RootNavigatorContent />
-      </NavigationContainer>
-    </AuthProvider>
+    <NavigationContainer>
+      <RootNavigatorContent />
+    </NavigationContainer>
   );
 };

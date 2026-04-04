@@ -232,7 +232,7 @@ class MarketDataService {
       this.reconnectAttempts = 0;
       
     } catch (error) {
-      console.error('SignalR connection failed:', error);
+      console.log('SignalR connection failed:', error instanceof Error ? error.message : error);
       this.notifyStateChange(SignalR.HubConnectionState.Disconnected);
       
       // Retry connection
