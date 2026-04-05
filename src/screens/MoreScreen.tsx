@@ -12,14 +12,16 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Primary } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 
 export const MoreScreen: React.FC = () => {
+  const { colors } = useTheme();
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" />
-      <SafeAreaView style={styles.container}>
+      <StatusBar barStyle={colors.statusBarStyle as any} backgroundColor={colors.statusBarBg} />
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.bgScreen }]}>
         <LinearGradient
-          colors={['#0d0d0d', '#1a1a1a']}
+          colors={colors.gradientScreen as any}
           style={styles.gradient}
         >
           <View style={styles.content}>
@@ -34,7 +36,6 @@ export const MoreScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0d0d0d',
   },
   gradient: {
     flex: 1,

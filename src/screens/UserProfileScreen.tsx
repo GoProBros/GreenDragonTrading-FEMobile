@@ -17,6 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Primary, Neutral } from '@/constants';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme } from '@/context/ThemeContext';
 import { LogoutConfirmDialog } from '@/components/ui';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -56,30 +57,33 @@ interface InfoRowProps {
   valueColor?: string;
 }
 
-const InfoRow: React.FC<InfoRowProps> = ({ icon, label, value, valueColor }) => (
-  <View style={{
-    flexDirection: 'row', alignItems: 'center',
-    paddingVertical: 14, paddingHorizontal: 16,
-    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)',
-  }}>
+const InfoRow: React.FC<InfoRowProps> = ({ icon, label, value, valueColor }) => {
+  const { colors } = useTheme();
+  return (
     <View style={{
-      width: 36, height: 36, borderRadius: 10,
-      backgroundColor: 'rgba(255,255,255,0.06)',
-      alignItems: 'center', justifyContent: 'center',
-      marginRight: 14,
+      flexDirection: 'row', alignItems: 'center',
+      paddingVertical: 14, paddingHorizontal: 16,
+      borderBottomWidth: 1, borderBottomColor: colors.borderFaint,
     }}>
-      {icon}
+      <View style={{
+        width: 36, height: 36, borderRadius: 10,
+        backgroundColor: colors.bgSubtle,
+        alignItems: 'center', justifyContent: 'center',
+        marginRight: 14,
+      }}>
+        {icon}
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '500', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 2 }}>
+          {label}
+        </Text>
+        <Text style={{ color: valueColor ?? colors.textPrimary, fontSize: 14, fontWeight: '600' }} numberOfLines={1}>
+          {value}
+        </Text>
+      </View>
     </View>
-    <View style={{ flex: 1 }}>
-      <Text style={{ color: Neutral.gray500, fontSize: 11, fontWeight: '500', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 2 }}>
-        {label}
-      </Text>
-      <Text style={{ color: valueColor ?? '#fff', fontSize: 14, fontWeight: '600' }} numberOfLines={1}>
-        {value}
-      </Text>
-    </View>
-  </View>
-);
+  );
+};
 
 // ─── Section Card ──────────────────────────────────────────────────────────────
 
@@ -88,28 +92,32 @@ interface SectionCardProps {
   children: React.ReactNode;
 }
 
-const SectionCard: React.FC<SectionCardProps> = ({ title, children }) => (
-  <View style={{ marginHorizontal: 16, marginBottom: 16 }}>
-    <Text style={{ color: Neutral.gray500, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8, marginLeft: 4 }}>
-      {title}
-    </Text>
-    <View style={{
-      backgroundColor: '#111111',
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.06)',
-      overflow: 'hidden',
-    }}>
-      {children}
+const SectionCard: React.FC<SectionCardProps> = ({ title, children }) => {
+  const { colors } = useTheme();
+  return (
+    <View style={{ marginHorizontal: 16, marginBottom: 16 }}>
+      <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8, marginLeft: 4 }}>
+        {title}
+      </Text>
+      <View style={{
+        backgroundColor: colors.bgCard,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: colors.borderSubtle,
+        overflow: 'hidden',
+      }}>
+        {children}
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
 export const UserProfileScreen: React.FC = () => {
   const navigation = useNavigation();
   const { user, logout, isLoading } = useAuth();
+  const { colors, isDark, toggleTheme } = useTheme();
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
 
   const handleLogout = async () => {
@@ -128,15 +136,15 @@ export const UserProfileScreen: React.FC = () => {
 
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" translucent={false} />
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#0d0d0d' }}>
-        <LinearGradient colors={['#0d0d0d', '#1a1a1a']} style={{ flex: 1 }}>
+      <StatusBar barStyle={colors.statusBarStyle} backgroundColor={colors.statusBarBg} translucent={false} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bgScreen }}>
+        <LinearGradient colors={colors.gradientScreen} style={{ flex: 1 }}>
 
           {/* Header */}
           <View style={{
             flexDirection: 'row', alignItems: 'center',
             paddingHorizontal: 16, paddingVertical: 14,
-            borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)',
+            borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
           }}>
             <TouchableOpacity
               onPress={() => navigation.goBack()}
@@ -144,10 +152,32 @@ export const UserProfileScreen: React.FC = () => {
               style={{ marginRight: 12 }}
             >
               <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-                <Path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill={Neutral.gray300} />
+                <Path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill={colors.textSecondary} />
               </Svg>
             </TouchableOpacity>
-            <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>Tài khoản</Text>
+            <Text style={{ color: colors.textPrimary, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>Tài khoản</Text>
+            <TouchableOpacity
+              onPress={toggleTheme}
+              hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
+              style={{ marginLeft: 'auto', width: 36, height: 36, borderRadius: 18, overflow: 'hidden' }}
+            >
+              <LinearGradient
+                colors={isDark ? ['#7c3aed', '#ec4899'] : ['#e2e8f0', '#cbd5e1']}
+                start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                  {isDark ? (
+                    <Path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z" fill="#fff" />
+                  ) : (
+                    <>
+                      <Path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke="#0d0d0d" strokeWidth={2} strokeLinecap="round" />
+                      <Path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" fill="#0d0d0d" />
+                    </>
+                  )}
+                </Svg>
+              </LinearGradient>
+            </TouchableOpacity>
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -157,7 +187,7 @@ export const UserProfileScreen: React.FC = () => {
               {/* Outer glow ring */}
               <View style={{
                 width: 92, height: 92, borderRadius: 46,
-                borderWidth: 2, borderColor: 'rgba(34,197,94,0.3)',
+                borderWidth: 2, borderColor: colors.borderMedium,
                 padding: 3,
                 marginBottom: 16,
               }}>
@@ -169,10 +199,10 @@ export const UserProfileScreen: React.FC = () => {
                 </LinearGradient>
               </View>
 
-              <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800', letterSpacing: -0.5, marginBottom: 4 }}>
+              <Text style={{ color: colors.textPrimary, fontSize: 22, fontWeight: '800', letterSpacing: -0.5, marginBottom: 4 }}>
                 {displayName}
               </Text>
-              <Text style={{ color: Neutral.gray400, fontSize: 13, marginBottom: 12 }}>{displayEmail}</Text>
+              <Text style={{ color: colors.textMuted, fontSize: 13, marginBottom: 12 }}>{displayEmail}</Text>
 
               {/* Role + Subscription badges */}
               <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -189,10 +219,10 @@ export const UserProfileScreen: React.FC = () => {
                 {user?.subscriptionLevel && (
                   <View style={{
                     borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4,
-                    backgroundColor: 'rgba(255,255,255,0.08)',
-                    borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
+                    backgroundColor: colors.bgSubtle,
+                    borderWidth: 1, borderColor: colors.borderMedium,
                   }}>
-                    <Text style={{ color: Neutral.gray200, fontSize: 11, fontWeight: '600' }}>
+                    <Text style={{ color: colors.textSecondary, fontSize: 11, fontWeight: '600' }}>
                       {getSubscriptionLabel(user.subscriptionLevel)}
                     </Text>
                   </View>
@@ -210,7 +240,7 @@ export const UserProfileScreen: React.FC = () => {
                 }
                 label="Họ và tên"
                 value={user?.fullName ?? 'Chưa cập nhật'}
-                valueColor={user?.fullName ? '#fff' : Neutral.gray500}
+                valueColor={user?.fullName ? colors.textPrimary : colors.textMuted}
               />
               <InfoRow
                 icon={
@@ -229,7 +259,7 @@ export const UserProfileScreen: React.FC = () => {
                 }
                 label="Số điện thoại"
                 value={user?.phoneNumber ?? 'Chưa cập nhật'}
-                valueColor={user?.phoneNumber ? '#fff' : Neutral.gray500}
+                valueColor={user?.phoneNumber ? colors.textPrimary : colors.textMuted}
               />
             </SectionCard>
 
@@ -250,7 +280,7 @@ export const UserProfileScreen: React.FC = () => {
               <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16 }}>
                 <View style={{
                   width: 36, height: 36, borderRadius: 10,
-                  backgroundColor: 'rgba(255,255,255,0.06)',
+                  backgroundColor: colors.bgSubtle,
                   alignItems: 'center', justifyContent: 'center',
                   marginRight: 14,
                 }}>
@@ -259,7 +289,7 @@ export const UserProfileScreen: React.FC = () => {
                   </Svg>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: Neutral.gray500, fontSize: 11, fontWeight: '500', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 2 }}>
+                  <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '500', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 2 }}>
                     Xác thực email
                   </Text>
                   <Text style={{ color: user?.isEmailVerified ? '#22c55e' : '#f59e0b', fontSize: 14, fontWeight: '600' }}>

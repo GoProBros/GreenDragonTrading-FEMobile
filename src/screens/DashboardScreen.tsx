@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Primary, Neutral } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
@@ -30,21 +31,24 @@ interface Module {
   image: number;
 }
 
-const ComingSoonModule: React.FC<{ moduleName: string }> = ({ moduleName }) => (
-  <View className="bg-[#1a1a1a] rounded-lg p-4 border border-white/[0.06]" style={{ height: 180 }}>
-    <LinearGradient
-      colors={['rgba(34,197,94,0.16)', 'rgba(20,184,166,0.08)']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      className="flex-1 rounded-lg items-center justify-center"
-    >
-      <Text className="text-[16px] font-bold" style={{ color: Primary[400] }}>Sắp ra mắt</Text>
-      <Text className="text-[13px] text-gray-300 mt-2 text-center px-4">
-        Module {moduleName} đang được hoàn thiện dữ liệu
-      </Text>
-    </LinearGradient>
-  </View>
-);
+const ComingSoonModule: React.FC<{ moduleName: string }> = ({ moduleName }) => {
+  const { colors } = useTheme();
+  return (
+    <View className="rounded-lg p-4" style={{ height: 180, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.borderFaint }}>
+      <LinearGradient
+        colors={['rgba(34,197,94,0.16)', 'rgba(20,184,166,0.08)']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        className="flex-1 rounded-lg items-center justify-center"
+      >
+        <Text className="text-[16px] font-bold" style={{ color: Primary[400] }}>Sắp ra mắt</Text>
+        <Text className="text-[13px] mt-2 text-center px-4" style={{ color: colors.textMuted }}>
+          Module {moduleName} đang được hoàn thiện dữ liệu
+        </Text>
+      </LinearGradient>
+    </View>
+  );
+};
 
 export const DashboardScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<any>>();
@@ -59,6 +63,8 @@ export const DashboardScreen: React.FC = () => {
   } = useModules();
   const [showWorkspacePicker, setShowWorkspacePicker] = useState(false);
 
+  const { colors } = useTheme();
+
   const selectedWorkspaceName =
     workspaces.find((workspace) => workspace.id === currentWorkspaceId)?.name ?? 'Chọn workspace';
 
@@ -67,9 +73,9 @@ export const DashboardScreen: React.FC = () => {
   }, [navigation]);
 
   const renderModuleItem = useCallback(({ item }: { item: Module }) => (
-    <View className="bg-white/[0.05] rounded-xl overflow-hidden mb-3 border border-white/[0.08]">
-      <View className="flex-row items-center justify-between p-3 border-b border-white/[0.05]">
-        <Text className="text-white text-[15px] font-semibold">{item.name}</Text>
+    <View className="rounded-xl overflow-hidden mb-3" style={{ backgroundColor: colors.bgSubtle, borderWidth: 1, borderColor: colors.borderSubtle }}>
+      <View className="flex-row items-center justify-between p-3" style={{ borderBottomWidth: 1, borderBottomColor: colors.borderFaint }}>
+        <Text className="text-[15px] font-semibold" style={{ color: colors.textPrimary }}>{item.name}</Text>
         <TouchableOpacity
           onPress={() => removeModule(item.id)}
           className="w-8 h-8 items-center justify-center"
@@ -111,10 +117,11 @@ export const DashboardScreen: React.FC = () => {
           await selectWorkspace(workspace.id);
           setShowWorkspacePicker(false);
         }}
-        className={`px-6 py-4 border-b border-white/[0.05] ${isActive ? 'bg-white/[0.05]' : ''}`}
+        className="px-6 py-4"
+        style={{ borderBottomWidth: 1, borderBottomColor: colors.borderFaint, backgroundColor: isActive ? colors.bgSubtle : 'transparent' }}
       >
         <View className="flex-row items-center justify-between">
-          <Text className="text-[15px] font-semibold" style={{ color: isActive ? Primary[400] : '#e5e7eb' }}>
+          <Text className="text-[15px] font-semibold" style={{ color: isActive ? Primary[400] : colors.textPrimary }}>
             {workspace.name}
           </Text>
           {isActive && (
@@ -132,22 +139,26 @@ export const DashboardScreen: React.FC = () => {
 
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" translucent={false} />
-      <View className="flex-1 bg-[#0d0d0d]">
+      <StatusBar barStyle={colors.statusBarStyle} backgroundColor={colors.statusBarBg} translucent={false} />
+      <View className="flex-1" style={{ backgroundColor: colors.bgScreen }}>
         <LinearGradient
-          colors={['#0d0d0d', '#1a1a1a']}
+          colors={colors.gradientScreen}
           className="flex-1"
         >
           {/* Header */}
-          <View className="px-4 py-3 border-b border-white/[0.05]">
-            <View className="flex-row items-center justify-between">
-              <Text className="text-xl font-bold text-white">Dashboard</Text>
+          <LinearGradient
+            colors={colors.gradientHeader}
+            style={{ paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.borderFaint }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ color: colors.textPrimary, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>Dashboard</Text>
               <TouchableOpacity
                 onPress={() => {
                   setShowWorkspacePicker(true);
                   void refreshWorkspace();
                 }}
-                className="px-3 py-2 rounded-lg flex-row items-center bg-white/[0.08]"
+                className="px-3 py-2 rounded-lg flex-row items-center"
+                style={{ backgroundColor: colors.bgSubtle }}
               >
                 <Text className="text-[12px] font-semibold mr-1" style={{ color: Primary[400] }}>
                   {isWorkspaceLoading ? 'Đang tải...' : selectedWorkspaceName}
@@ -157,7 +168,7 @@ export const DashboardScreen: React.FC = () => {
                 </Svg>
               </TouchableOpacity>
             </View>
-          </View>
+          </LinearGradient>
 
           {/* Add Module Button */}
           <View className="px-4 pt-4">
@@ -196,7 +207,7 @@ export const DashboardScreen: React.FC = () => {
             }}
             ListEmptyComponent={
               <View className="items-center justify-center py-20">
-                <View className="w-20 h-20 rounded-full bg-white/[0.05] items-center justify-center mb-4">
+                <View className="w-20 h-20 rounded-full items-center justify-center mb-4" style={{ backgroundColor: colors.bgSubtle }}>
                   <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
                     <Rect x="3" y="3" width="7" height="7" rx="1.5" stroke={Neutral.gray400} strokeWidth="2" />
                     <Rect x="14" y="3" width="7" height="7" rx="1.5" stroke={Neutral.gray400} strokeWidth="2" />
@@ -204,8 +215,8 @@ export const DashboardScreen: React.FC = () => {
                     <Rect x="14" y="14" width="7" height="7" rx="1.5" stroke={Neutral.gray400} strokeWidth="2" />
                   </Svg>
                 </View>
-                <Text className="text-[16px] font-semibold text-gray-300 mb-2">Chưa có module nào</Text>
-                <Text className="text-[14px] text-gray-500 text-center px-8">
+                <Text className="text-[16px] font-semibold mb-2" style={{ color: colors.textSecondary }}>Chưa có module nào</Text>
+                <Text className="text-[14px] text-center px-8" style={{ color: colors.textMuted }}>
                   Bấm nút "Thêm Module" để bắt đầu thêm các công cụ phân tích
                 </Text>
               </View>
@@ -226,9 +237,9 @@ export const DashboardScreen: React.FC = () => {
           className="flex-1 bg-black/70 justify-end"
         >
           <TouchableOpacity activeOpacity={1} onPress={() => {}}>
-            <View className="bg-[#1a1a1a] rounded-t-3xl pt-3 pb-8">
-              <View className="w-12 h-1.5 bg-white/[0.15] rounded-full self-center mb-4" />
-              <Text className="text-xl font-bold text-white px-6 mb-3">Chọn workspace</Text>
+            <View className="rounded-t-3xl pt-3 pb-8" style={{ backgroundColor: colors.bgCard }}>
+              <View className="w-12 h-1.5 rounded-full self-center mb-4" style={{ backgroundColor: colors.handleBar }} />
+              <Text className="text-xl font-bold px-6 mb-3" style={{ color: colors.textPrimary }}>Chọn workspace</Text>
 
               <FlatList
                 className="max-h-96"

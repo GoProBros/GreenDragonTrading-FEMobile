@@ -26,6 +26,7 @@ import { useAuth } from '@/context/AuthContext';
 import * as chatService from '@/services/chatService';
 import type { ChatMessageSimpleDto } from '@/types/chat';
 import { Primary, Neutral } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 
 type RouteProps = RouteProp<RootStackParamList, 'ChatConversation'>;
 type NavProp = StackNavigationProp<RootStackParamList, 'ChatConversation'>;
@@ -60,6 +61,7 @@ interface MsgItemProps {
 const MessageItem = React.memo(({ msg, isMe, otherName, otherAvatarColor }: MsgItemProps) => {
   const isSystem = msg.senderId === null;
   const time = formatTime(msg.createdAt);
+  const { colors } = useTheme();
 
   if (isMe) {
     return (
@@ -78,7 +80,7 @@ const MessageItem = React.memo(({ msg, isMe, otherName, otherAvatarColor }: MsgI
         >
           <Text style={{ color: '#fff', fontSize: 14.5, lineHeight: 21 }}>{msg.content}</Text>
         </LinearGradient>
-        <Text style={{ color: '#374151', fontSize: 11, marginTop: 3 }}>{time}</Text>
+        <Text style={{ color: colors.textDisabled, fontSize: 11, marginTop: 3 }}>{time}</Text>
       </View>
     );
   }
@@ -89,7 +91,7 @@ const MessageItem = React.memo(({ msg, isMe, otherName, otherAvatarColor }: MsgI
         {/* System avatar icon */}
         <View style={{
           width: 32, height: 32, borderRadius: 16,
-          backgroundColor: '#1e1e2e', borderWidth: 1, borderColor: '#a855f740',
+          backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: '#a855f740',
           alignItems: 'center', justifyContent: 'center',
           marginRight: 10, flexShrink: 0, marginBottom: 20,
         }}>
@@ -102,13 +104,13 @@ const MessageItem = React.memo(({ msg, isMe, otherName, otherAvatarColor }: MsgI
         </View>
         <View style={{ maxWidth: '78%' }}>
           <View style={{
-            backgroundColor: '#1a1a2e', borderRadius: 18, borderTopLeftRadius: 4,
+            backgroundColor: colors.bgElevated, borderRadius: 18, borderTopLeftRadius: 4,
             paddingHorizontal: 14, paddingVertical: 10,
             borderWidth: 1, borderColor: 'rgba(168,85,247,0.2)',
           }}>
-            <Text style={{ color: Neutral.gray200, fontSize: 14.5, lineHeight: 21 }}>{msg.content}</Text>
+            <Text style={{ color: colors.textSecondary, fontSize: 14.5, lineHeight: 21 }}>{msg.content}</Text>
           </View>
-          <Text style={{ color: '#374151', fontSize: 11, marginTop: 3, marginLeft: 2 }}>{time}</Text>
+          <Text style={{ color: colors.textDisabled, fontSize: 11, marginTop: 3, marginLeft: 2 }}>{time}</Text>
         </View>
       </View>
     );
@@ -128,13 +130,13 @@ const MessageItem = React.memo(({ msg, isMe, otherName, otherAvatarColor }: MsgI
       </View>
       <View style={{ maxWidth: '78%' }}>
         <View style={{
-          backgroundColor: '#1e1e2e', borderRadius: 18, borderTopLeftRadius: 4,
+          backgroundColor: colors.bgElevated, borderRadius: 18, borderTopLeftRadius: 4,
           paddingHorizontal: 14, paddingVertical: 10,
-          borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)',
+          borderWidth: 1, borderColor: colors.borderFaint,
         }}>
-          <Text style={{ color: Neutral.gray200, fontSize: 14.5, lineHeight: 21 }}>{msg.content}</Text>
+          <Text style={{ color: colors.textSecondary, fontSize: 14.5, lineHeight: 21 }}>{msg.content}</Text>
         </View>
-        <Text style={{ color: '#374151', fontSize: 11, marginTop: 3, marginLeft: 2 }}>{time}</Text>
+        <Text style={{ color: colors.textDisabled, fontSize: 11, marginTop: 3, marginLeft: 2 }}>{time}</Text>
       </View>
     </View>
   );
@@ -241,13 +243,15 @@ export const ChatConversationScreen: React.FC = () => {
     sessionType === 0 ? 'Thông báo hệ thống' :
     sessionType === 2 ? 'Tin nhắn trực tiếp' : 'Chat';
 
+  const { colors } = useTheme();
+
   return (
-    <View style={{ flex: 1, backgroundColor: '#0d0d0d' }}>
-      <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" />
+    <View style={{ flex: 1, backgroundColor: colors.bgScreen }}>
+      <StatusBar barStyle={colors.statusBarStyle} backgroundColor={colors.statusBarBg} />
 
       {/* Header */}
       <LinearGradient
-        colors={['#111111', '#0d0d0d']}
+        colors={colors.gradientHeader}
         style={{
           paddingTop: insets.top + 10,
           paddingBottom: 12,
@@ -255,7 +259,7 @@ export const ChatConversationScreen: React.FC = () => {
           flexDirection: 'row',
           alignItems: 'center',
           borderBottomWidth: 1,
-          borderBottomColor: 'rgba(255,255,255,0.06)',
+          borderBottomColor: colors.borderFaint,
         }}
       >
         <TouchableOpacity
@@ -266,7 +270,7 @@ export const ChatConversationScreen: React.FC = () => {
           <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
             <Path
               d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"
-              fill={Neutral.gray300}
+              fill={colors.iconMuted}
             />
           </Svg>
         </TouchableOpacity>
@@ -275,7 +279,7 @@ export const ChatConversationScreen: React.FC = () => {
         {sessionType === 0 ? (
           <View style={{
             width: 40, height: 40, borderRadius: 20,
-            backgroundColor: '#1e1e2e', borderWidth: 1, borderColor: '#a855f740',
+            backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: '#a855f740',
             alignItems: 'center', justifyContent: 'center', marginRight: 12,
           }}>
             <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
@@ -296,10 +300,10 @@ export const ChatConversationScreen: React.FC = () => {
         )}
 
         <View style={{ flex: 1 }}>
-          <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700', marginBottom: 1 }} numberOfLines={1}>
+          <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: '700', marginBottom: 1 }} numberOfLines={1}>
             {title}
           </Text>
-          <Text style={{ color: Neutral.gray500, fontSize: 12 }}>{sessionSubtitle}</Text>
+          <Text style={{ color: colors.textMuted, fontSize: 12 }}>{sessionSubtitle}</Text>
         </View>
       </LinearGradient>
 
@@ -319,7 +323,7 @@ export const ChatConversationScreen: React.FC = () => {
             <TouchableOpacity
               onPress={loadMessages}
               style={{
-                backgroundColor: '#1e1e2e', borderRadius: 10,
+                backgroundColor: colors.bgElevated, borderRadius: 10,
                 paddingHorizontal: 20, paddingVertical: 10,
                 borderWidth: 1, borderColor: 'rgba(124,58,237,0.3)',
               }}
@@ -331,7 +335,7 @@ export const ChatConversationScreen: React.FC = () => {
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
             <View style={{
               width: 68, height: 68, borderRadius: 34,
-              backgroundColor: '#1e1e2e', alignItems: 'center', justifyContent: 'center', marginBottom: 14,
+              backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center', marginBottom: 14,
             }}>
               <Svg width={30} height={30} viewBox="0 0 24 24" fill="none">
                 <Path
@@ -340,11 +344,11 @@ export const ChatConversationScreen: React.FC = () => {
                 />
               </Svg>
             </View>
-            <Text style={{ color: Neutral.gray300, fontSize: 16, fontWeight: '600', marginBottom: 6 }}>
+            <Text style={{ color: colors.textSecondary, fontSize: 16, fontWeight: '600', marginBottom: 6 }}>
               Chưa có tin nhắn
             </Text>
             {isDirect && (
-              <Text style={{ color: Neutral.gray500, fontSize: 13 }}>
+              <Text style={{ color: colors.textMuted, fontSize: 13 }}>
                 Hãy bắt đầu cuộc trò chuyện!
               </Text>
             )}
@@ -373,18 +377,18 @@ export const ChatConversationScreen: React.FC = () => {
             paddingHorizontal: 12,
             paddingTop: 10,
             paddingBottom: Math.max(10, insets.bottom),
-            backgroundColor: '#111111',
+            backgroundColor: colors.bgCard,
             borderTopWidth: 1,
-            borderTopColor: 'rgba(255,255,255,0.06)',
+            borderTopColor: colors.borderFaint,
           }}>
             <View style={{
               flex: 1,
-              backgroundColor: '#1e1e2e',
+              backgroundColor: colors.bgElevated,
               borderRadius: 22,
               borderWidth: 1,
               borderColor: input.trim()
                 ? 'rgba(124,58,237,0.3)'
-                : 'rgba(255,255,255,0.07)',
+                : colors.borderFaint,
               paddingHorizontal: 16,
               paddingVertical: 10,
               minHeight: 44,
@@ -395,8 +399,8 @@ export const ChatConversationScreen: React.FC = () => {
                 value={input}
                 onChangeText={setInput}
                 placeholder="Nhắn tin..."
-                placeholderTextColor={Neutral.gray600}
-                style={{ color: '#fff', fontSize: 15, maxHeight: 120, paddingVertical: 0 }}
+                placeholderTextColor={colors.textPlaceholder}
+                style={{ color: colors.textPrimary, fontSize: 15, maxHeight: 120, paddingVertical: 0 }}
                 multiline
                 returnKeyType="default"
               />
@@ -409,7 +413,7 @@ export const ChatConversationScreen: React.FC = () => {
               <LinearGradient
                 colors={input.trim()
                   ? ['#7c3aed', '#ec4899']
-                  : ['#2a2a2a', '#1e1e1e']}
+                  : [colors.bgElevated, colors.bgElevated]}
                 style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
               >
                 {isSending ? (
@@ -418,7 +422,7 @@ export const ChatConversationScreen: React.FC = () => {
                   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
                     <Path
                       d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"
-                      fill={input.trim() ? '#fff' : Neutral.gray600}
+                      fill={input.trim() ? '#fff' : colors.iconMuted}
                     />
                   </Svg>
                 )}

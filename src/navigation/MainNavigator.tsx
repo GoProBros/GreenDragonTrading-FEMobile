@@ -6,6 +6,7 @@ import { MainTabParamList } from '@/types';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Rect, G, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 import { Primary } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -21,19 +22,23 @@ const DashboardIcon: React.FC<{ focused: boolean; size: number }> = ({ focused, 
   </Svg>
 );
 
-const AIIcon: React.FC<{ focused: boolean; size: number }> = ({ focused, size }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M12 2l2.4 7.4H22l-6.3 4.6 2.4 7.4L12 16.8 5.9 21.4l2.4-7.4L2 9.4h7.6L12 2z"
-      fill="#ffffff"
-    />
-    <Path
-      d="M6 2l1 3H4l2.5 1.8L5.5 10 8 8.2 10.5 10 9.5 6.8 12 5H9l-1-3-1 3H4l2.5 1.8z"
-      fill="#ffffff"
-      opacity="0.6"
-    />
-  </Svg>
-);
+const AIIcon: React.FC<{ focused: boolean; size: number }> = ({ focused, size }) => {
+  const { colors } = useTheme();
+  const iconColor = focused ? '#ffffff' : colors.iconMuted;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 2l2.4 7.4H22l-6.3 4.6 2.4 7.4L12 16.8 5.9 21.4l2.4-7.4L2 9.4h7.6L12 2z"
+        fill={iconColor}
+      />
+      <Path
+        d="M6 2l1 3H4l2.5 1.8L5.5 10 8 8.2 10.5 10 9.5 6.8 12 5H9l-1-3-1 3H4l2.5 1.8z"
+        fill={iconColor}
+        opacity="0.6"
+      />
+    </Svg>
+  );
+};
 
 const GroupHubIcon: React.FC<{ focused: boolean; size: number }> = ({ focused, size }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -44,14 +49,17 @@ const GroupHubIcon: React.FC<{ focused: boolean; size: number }> = ({ focused, s
   </Svg>
 );
 
-const DashboardIconV2: React.FC<{ focused: boolean; size: number }> = ({ focused, size }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"
-      fill="#ffffff"
-    />
-  </Svg>
-);
+const DashboardIconV2: React.FC<{ focused: boolean; size: number }> = ({ focused, size }) => {
+  const { colors } = useTheme();
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"
+        fill={focused ? '#ffffff' : colors.iconMuted}
+      />
+    </Svg>
+  );
+};
 
 const HexagonBackground: React.FC = () => (
   <Svg width="44" height="44" viewBox="0 0 44 44" style={{ position: 'absolute' }}>
@@ -85,11 +93,12 @@ const RhombusBackground: React.FC = () => (
 
 // Custom Tab Bar with Glass Morphism Effect
 const CustomTabBar = ({ state, descriptors, navigation }: any) => {
+  const { colors } = useTheme();
   return (
     <View style={styles.tabBarContainer}>
       <LinearGradient
-        colors={['rgba(13, 13, 13, 0.95)', 'rgba(26, 26, 26, 0.98)']}
-        style={styles.tabBarGradient}
+        colors={colors.gradientTabBar}
+        style={[styles.tabBarGradient, { borderTopColor: colors.borderFaint }]}
       >
         {/* Top border glow */}
         <LinearGradient
@@ -286,7 +295,6 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'ios' ? 20 : 10,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.05)',
   },
   topGlow: {
     position: 'absolute',

@@ -25,11 +25,13 @@ import type { StackNavigationProp } from '@react-navigation/stack';
 import * as chatService from '@/services/chatService';
 import type { LocalMessage, ChatSessionListItem } from '@/types/chat';
 import type { RootStackParamList } from '@/types';
+import { useTheme } from '@/context/ThemeContext';
 
 // ─── Typing Indicator ────────────────────────────────────────────────────────
 
 const TypingIndicator: React.FC = () => {
   const dots = [useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current];
+  const { colors } = useTheme();
 
   useEffect(() => {
     const animations = dots.map((anim, i) =>
@@ -50,7 +52,7 @@ const TypingIndicator: React.FC = () => {
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 }}>
       <View style={{
         width: 32, height: 32, borderRadius: 16,
-        backgroundColor: '#1e1e2e', borderWidth: 1, borderColor: '#7c3aed44',
+        backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: '#7c3aed44',
         alignItems: 'center', justifyContent: 'center', marginRight: 10,
       }}>
         <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
@@ -59,9 +61,9 @@ const TypingIndicator: React.FC = () => {
         </Svg>
       </View>
       <View style={{
-        backgroundColor: '#1e1e2e', borderRadius: 16, borderTopLeftRadius: 4,
+        backgroundColor: colors.bgElevated, borderRadius: 16, borderTopLeftRadius: 4,
         paddingHorizontal: 14, paddingVertical: 12,
-        borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)',
+        borderWidth: 1, borderColor: colors.borderFaint,
         flexDirection: 'row', alignItems: 'center', gap: 5,
       }}>
         {dots.map((anim, i) => (
@@ -82,6 +84,7 @@ const TypingIndicator: React.FC = () => {
 const MessageBubble: React.FC<{ msg: LocalMessage }> = ({ msg }) => {
   const isUser = msg.role === 'user';
   const time = new Date(msg.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  const { colors } = useTheme();
 
   if (isUser) {
     return (
@@ -93,7 +96,7 @@ const MessageBubble: React.FC<{ msg: LocalMessage }> = ({ msg }) => {
         >
           <Text style={{ color: '#fff', fontSize: 14.5, lineHeight: 21 }}>{msg.content}</Text>
         </LinearGradient>
-        <Text style={{ color: '#4b5563', fontSize: 11, marginTop: 4 }}>{time}</Text>
+        <Text style={{ color: colors.textDisabled, fontSize: 11, marginTop: 4 }}>{time}</Text>
       </View>
     );
   }
@@ -102,7 +105,7 @@ const MessageBubble: React.FC<{ msg: LocalMessage }> = ({ msg }) => {
     <View style={{ paddingHorizontal: 16, paddingVertical: 5, flexDirection: 'row', alignItems: 'flex-end' }}>
       <View style={{
         width: 32, height: 32, borderRadius: 16,
-        backgroundColor: '#1e1e2e', borderWidth: 1, borderColor: '#7c3aed44',
+        backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: '#7c3aed44',
         alignItems: 'center', justifyContent: 'center', marginRight: 10, flexShrink: 0, marginBottom: 20,
       }}>
         <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
@@ -112,13 +115,13 @@ const MessageBubble: React.FC<{ msg: LocalMessage }> = ({ msg }) => {
       </View>
       <View style={{ maxWidth: '78%' }}>
         <View style={{
-          backgroundColor: '#1e1e2e', borderRadius: 18, borderTopLeftRadius: 4,
+          backgroundColor: colors.bgElevated, borderRadius: 18, borderTopLeftRadius: 4,
           paddingHorizontal: 14, paddingVertical: 10,
-          borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)',
+          borderWidth: 1, borderColor: colors.borderFaint,
         }}>
-          <Text style={{ color: '#e5e7eb', fontSize: 14.5, lineHeight: 22 }}>{msg.content}</Text>
+          <Text style={{ color: colors.textSecondary, fontSize: 14.5, lineHeight: 22 }}>{msg.content}</Text>
         </View>
-        <Text style={{ color: '#4b5563', fontSize: 11, marginTop: 4, marginLeft: 2 }}>{time}</Text>
+        <Text style={{ color: colors.textDisabled, fontSize: 11, marginTop: 4, marginLeft: 2 }}>{time}</Text>
       </View>
     </View>
   );
@@ -133,43 +136,46 @@ const SUGGESTED = [
   'Nên đầu tư vào nhóm nào hiện tại?',
 ];
 
-const WelcomeCard: React.FC<{ onSelect: (q: string) => void }> = ({ onSelect }) => (
-  <View style={{ paddingHorizontal: 20, paddingTop: 32, alignItems: 'center' }}>
-    <LinearGradient
-      colors={['#7c3aed22', '#ec489911']}
-      style={{ width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}
-    >
-      <Svg width={36} height={36} viewBox="0 0 24 24" fill="none">
-        <Path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" fill="#7c3aed" opacity="0.4" />
-        <Path d="M8 10h8M8 14h5" stroke="#a78bfa" strokeWidth="1.5" strokeLinecap="round" />
-      </Svg>
-    </LinearGradient>
-    <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700', marginBottom: 6 }}>Xin chào!</Text>
-    <Text style={{ color: '#9ca3af', fontSize: 14, textAlign: 'center', lineHeight: 20, marginBottom: 28 }}>
-      Tôi là trợ lý AI phân tích chứng khoán. Hãy hỏi tôi bất cứ điều gì về thị trường!
-    </Text>
-    <View style={{ width: '100%', gap: 10 }}>
-      {SUGGESTED.map((q, i) => (
-        <TouchableOpacity
-          key={i}
-          onPress={() => onSelect(q)}
-          style={{
-            backgroundColor: '#1e1e2e', borderRadius: 12,
-            paddingHorizontal: 16, paddingVertical: 12,
-            borderWidth: 1, borderColor: 'rgba(124,58,237,0.25)',
-            flexDirection: 'row', alignItems: 'center',
-          }}
-        >
-          <Text style={{ color: '#a78bfa', fontSize: 13, marginRight: 8 }}>✦</Text>
-          <Text style={{ color: '#d1d5db', fontSize: 14, flex: 1 }}>{q}</Text>
-          <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-            <Path d="M9 18l6-6-6-6" stroke="#6b7280" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </Svg>
-        </TouchableOpacity>
-      ))}
+const WelcomeCard: React.FC<{ onSelect: (q: string) => void }> = ({ onSelect }) => {
+  const { colors } = useTheme();
+  return (
+    <View style={{ paddingHorizontal: 20, paddingTop: 32, alignItems: 'center' }}>
+      <LinearGradient
+        colors={['#7c3aed22', '#ec489911']}
+        style={{ width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}
+      >
+        <Svg width={36} height={36} viewBox="0 0 24 24" fill="none">
+          <Path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" fill="#7c3aed" opacity="0.4" />
+          <Path d="M8 10h8M8 14h5" stroke="#a78bfa" strokeWidth="1.5" strokeLinecap="round" />
+        </Svg>
+      </LinearGradient>
+      <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginBottom: 6 }}>Xin chào!</Text>
+      <Text style={{ color: colors.textMuted, fontSize: 14, textAlign: 'center', lineHeight: 20, marginBottom: 28 }}>
+        Tôi là trợ lý AI phân tích chứng khoán. Hãy hỏi tôi bất cứ điều gì về thị trường!
+      </Text>
+      <View style={{ width: '100%', gap: 10 }}>
+        {SUGGESTED.map((q, i) => (
+          <TouchableOpacity
+            key={i}
+            onPress={() => onSelect(q)}
+            style={{
+              backgroundColor: colors.bgElevated, borderRadius: 12,
+              paddingHorizontal: 16, paddingVertical: 12,
+              borderWidth: 1, borderColor: 'rgba(124,58,237,0.25)',
+              flexDirection: 'row', alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: '#a78bfa', fontSize: 13, marginRight: 8 }}>✦</Text>
+            <Text style={{ color: colors.textSecondary, fontSize: 14, flex: 1 }}>{q}</Text>
+            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+              <Path d="M9 18l6-6-6-6" stroke={colors.iconMuted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          </TouchableOpacity>
+        ))}
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
@@ -382,17 +388,20 @@ export const AIScreen: React.FC = () => {
     ? 'Đoạn chat mới'
     : sessions.find((s) => s.id === sessionId)?.title || 'AI Assistant';
 
+  const { colors } = useTheme();
+
   return (
-    <View style={{ flex: 1, backgroundColor: '#0d0d0d' }}>
-      <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" translucent={false} />
+    <View style={{ flex: 1, backgroundColor: colors.bgScreen }}>
+      <StatusBar barStyle={colors.statusBarStyle} backgroundColor={colors.statusBarBg} translucent={false} />
 
       {/* ── Header ── */}
-      <View style={{
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-        paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12,
-        borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)',
-        backgroundColor: '#0d0d0d',
-      }}>
+      <LinearGradient
+        colors={colors.gradientHeader}
+        style={{
+          flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+          paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14,
+          borderBottomWidth: 1, borderBottomColor: colors.borderFaint,
+        }}>
         {/* Left: avatar + title */}
         <TouchableOpacity
           onPress={() => navigation.navigate('AIChatHistory', { activeSessionId: sessionId ?? undefined })}
@@ -409,14 +418,14 @@ export const AIScreen: React.FC = () => {
           </LinearGradient>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700', marginRight: 4 }} numberOfLines={1}>
+              <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: '700', marginRight: 4 }} numberOfLines={1}>
                 {activeTitle}
               </Text>
               <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
-                <Path d="M6 9l6 6 6-6" stroke="#6b7280" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                <Path d="M6 9l6 6 6-6" stroke={colors.iconMuted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </Svg>
             </View>
-            <Text style={{ color: '#6b7280', fontSize: 11 }}>
+            <Text style={{ color: colors.textMuted, fontSize: 11 }}>
               {sessions.length > 0 ? `${sessions.length} hội thoại` : 'Trợ lý phân tích chứng khoán'}
             </Text>
           </View>
@@ -434,7 +443,7 @@ export const AIScreen: React.FC = () => {
             <Path d="M12 5v14m-7-7h14" stroke="#a78bfa" strokeWidth="2.2" strokeLinecap="round" />
           </Svg>
         </TouchableOpacity>
-      </View>
+      </LinearGradient>
 
       {/* ── Messages ── */}
       {errorMessage && (
@@ -462,7 +471,7 @@ export const AIScreen: React.FC = () => {
       {isLoading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="large" color="#7c3aed" />
-          <Text style={{ color: '#6b7280', marginTop: 12, fontSize: 14 }}>Đang tải...</Text>
+          <Text style={{ color: colors.textMuted, marginTop: 12, fontSize: 14 }}>Đang tải...</Text>
         </View>
       ) : (
         <FlatList
@@ -490,16 +499,16 @@ export const AIScreen: React.FC = () => {
         <View style={{
           flexDirection: 'row', alignItems: 'flex-end',
           paddingHorizontal: 12, paddingTop: 10, paddingBottom: composerBottomOffset,
-          borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.05)',
-          backgroundColor: '#0d0d0d',
+          borderTopWidth: 1, borderTopColor: colors.borderFaint,
+          backgroundColor: colors.bgScreen,
           gap: 8,
         }}>
           <View style={{
             flex: 1,
-            backgroundColor: '#1a1a2a',
+            backgroundColor: colors.bgElevated,
             borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10,
             borderWidth: 1,
-            borderColor: inputText.length > 0 ? 'rgba(124,58,237,0.5)' : 'rgba(255,255,255,0.08)',
+            borderColor: inputText.length > 0 ? 'rgba(124,58,237,0.5)' : colors.borderSubtle,
             minHeight: 44, maxHeight: 120,
             justifyContent: 'center',
           }}>
@@ -507,8 +516,8 @@ export const AIScreen: React.FC = () => {
               value={inputText}
               onChangeText={setInputText}
               placeholder="Nhập prompt cho AI..."
-              placeholderTextColor="#4b5563"
-              style={{ color: '#f9fafb', fontSize: 15, lineHeight: 22, padding: 0 }}
+              placeholderTextColor={colors.textPlaceholder}
+              style={{ color: colors.textPrimary, fontSize: 15, lineHeight: 22, padding: 0 }}
               multiline
               editable={!isSending && !isLoading}
               returnKeyType="send"
@@ -522,13 +531,13 @@ export const AIScreen: React.FC = () => {
             style={{ width: 44, height: 44, borderRadius: 22, overflow: 'hidden' }}
           >
             <LinearGradient
-              colors={inputText.trim() && !isSending ? ['#7c3aed', '#ec4899'] : ['#2a2a3a', '#2a2a3a']}
+              colors={inputText.trim() && !isSending ? ['#7c3aed', '#ec4899'] : [colors.bgElevated, colors.bgElevated]}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
               style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}
             >
               <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
                 <Path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"
-                  stroke={inputText.trim() && !isSending ? 'white' : '#4b5563'}
+                  stroke={inputText.trim() && !isSending ? 'white' : colors.iconMuted}
                   strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </Svg>
             </LinearGradient>

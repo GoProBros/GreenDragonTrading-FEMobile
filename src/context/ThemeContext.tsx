@@ -1,9 +1,14 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ThemeMode } from '@/types';
+import { AppColors, darkColors, lightColors } from '@/constants/appTheme';
+
+const THEME_STORAGE_KEY = 'kafi_theme_mode';
 
 interface ThemeContextType {
   theme: ThemeMode;
+  colors: AppColors;
+  isDark: boolean;
   toggleTheme: () => void;
 }
 
@@ -14,21 +19,29 @@ interface ThemeProviderProps {
 }
 
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
-  const systemColorScheme = useColorScheme();
-  const [theme, setTheme] = useState<ThemeMode>(systemColorScheme || 'light');
+  const [theme, setTheme] = useState<ThemeMode>('dark');
 
+  // Load persisted preference on mount
   useEffect(() => {
-    if (systemColorScheme) {
-      setTheme(systemColorScheme);
-    }
-  }, [systemColorScheme]);
+    AsyncStorage.getItem(THEME_STORAGE_KEY).then(stored => {
+      if (stored === 'light' || stored === 'dark') {
+        setTheme(stored);
+      }
+    }).catch(() => {});
+  }, []);
 
   const toggleTheme = () => {
-    setTheme((prevTheme) => (prevTheme === 'light' ? 'dark' : 'light'));
+    setTheme(prev => {
+      const next: ThemeMode = prev === 'dark' ? 'light' : 'dark';
+      AsyncStorage.setItem(THEME_STORAGE_KEY, next).catch(() => {});
+      return next;
+    });
   };
 
+  const colors = theme === 'dark' ? darkColors : lightColors;
+
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, colors, isDark: theme === 'dark', toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );

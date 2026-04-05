@@ -23,6 +23,7 @@ import type { RootStackParamList } from '@/types';
 import * as chatService from '@/services/chatService';
 import type { DirectSessionListItem, ChatMessageSimpleDto } from '@/types/chat';
 import { Primary, Neutral } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 
 type NavProp = StackNavigationProp<RootStackParamList>;
 
@@ -66,6 +67,7 @@ const DirectSessionRow = React.memo(({ item, onPress }: DirectRowProps) => {
   const gradient = getAvatarGradient(name);
   const initial = name.trim().charAt(0).toUpperCase();
   const timeStr = formatRelative(item.lastMessageAt ?? item.updatedAt);
+  const { colors } = useTheme();
 
   return (
     <TouchableOpacity
@@ -77,7 +79,7 @@ const DirectSessionRow = React.memo(({ item, onPress }: DirectRowProps) => {
         paddingHorizontal: 20,
         paddingVertical: 14,
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(255,255,255,0.04)',
+        borderBottomColor: colors.borderFaint,
       }}
     >
       {/* Avatar with unread dot */}
@@ -96,7 +98,7 @@ const DirectSessionRow = React.memo(({ item, onPress }: DirectRowProps) => {
             position: 'absolute', top: 0, right: 0,
             width: 14, height: 14, borderRadius: 7,
             backgroundColor: '#7c3aed',
-            borderWidth: 2, borderColor: '#0d0d0d',
+            borderWidth: 2, borderColor: colors.bgScreen,
           }} />
         )}
       </View>
@@ -105,7 +107,7 @@ const DirectSessionRow = React.memo(({ item, onPress }: DirectRowProps) => {
       <View style={{ flex: 1, marginRight: 8 }}>
         <Text
           style={{
-            color: item.hasUnread ? '#fff' : Neutral.gray200,
+            color: item.hasUnread ? colors.textPrimary : colors.textSecondary,
             fontSize: 15,
             fontWeight: item.hasUnread ? '700' : '600',
             marginBottom: 4,
@@ -116,7 +118,7 @@ const DirectSessionRow = React.memo(({ item, onPress }: DirectRowProps) => {
         </Text>
         <Text
           style={{
-            color: item.hasUnread ? Neutral.gray300 : Neutral.gray500,
+            color: item.hasUnread ? colors.textSecondary : colors.textMuted,
             fontSize: 13,
             fontWeight: item.hasUnread ? '500' : '400',
           }}
@@ -128,7 +130,7 @@ const DirectSessionRow = React.memo(({ item, onPress }: DirectRowProps) => {
 
       {/* Time */}
       <Text style={{
-        color: item.hasUnread ? '#a78bfa' : Neutral.gray600,
+        color: item.hasUnread ? '#a78bfa' : colors.textDisabled,
         fontSize: 12,
         fontWeight: item.hasUnread ? '700' : '400',
       }}>
@@ -148,6 +150,7 @@ interface NotifCardProps {
 
 const NotificationCard = React.memo(({ item, isRead, onPress }: NotifCardProps) => {
   const timeStr = formatRelative(item.createdAt);
+  const { colors } = useTheme();
   // First line as bold "title" (up to ~60 chars), rest as body
   const lines = item.content.split('\n').filter(l => l.trim().length > 0);
   const headline = lines[0] ?? '';
@@ -163,7 +166,7 @@ const NotificationCard = React.memo(({ item, isRead, onPress }: NotifCardProps) 
         paddingHorizontal: 16,
         paddingVertical: 14,
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(255,255,255,0.04)',
+        borderBottomColor: colors.borderFaint,
         backgroundColor: isRead ? 'transparent' : 'rgba(168,85,247,0.05)',
       }}
     >
@@ -176,7 +179,7 @@ const NotificationCard = React.memo(({ item, isRead, onPress }: NotifCardProps) 
         marginRight: 14, flexShrink: 0,
       }}>
         {isRead ? (
-          <View style={{ flex: 1, backgroundColor: '#1a1a2e', alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ flex: 1, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' }}>
             <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
               <Path
                 d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
@@ -204,7 +207,7 @@ const NotificationCard = React.memo(({ item, isRead, onPress }: NotifCardProps) 
       <View style={{ flex: 1 }}>
         {/* Label */}
         <Text style={{
-          color: isRead ? Neutral.gray600 : '#a855f7',
+          color: isRead ? colors.textDisabled : '#a855f7',
           fontSize: 11,
           fontWeight: '600',
           textTransform: 'uppercase',
@@ -217,7 +220,7 @@ const NotificationCard = React.memo(({ item, isRead, onPress }: NotifCardProps) 
         {/* Headline */}
         <Text
           style={{
-            color: isRead ? Neutral.gray300 : '#fff',
+            color: isRead ? colors.textMuted : colors.textPrimary,
             fontSize: 14,
             fontWeight: isRead ? '500' : '700',
             lineHeight: 20,
@@ -231,7 +234,7 @@ const NotificationCard = React.memo(({ item, isRead, onPress }: NotifCardProps) 
         {/* Body preview */}
         {body.length > 0 && (
           <Text
-            style={{ color: Neutral.gray500, fontSize: 13, lineHeight: 19 }}
+            style={{ color: colors.textMuted, fontSize: 13, lineHeight: 19 }}
             numberOfLines={2}
           >
             {body}
@@ -240,7 +243,7 @@ const NotificationCard = React.memo(({ item, isRead, onPress }: NotifCardProps) 
 
         {/* Timestamp */}
         <Text style={{
-          color: isRead ? Neutral.gray600 : '#a855f7',
+          color: isRead ? colors.textDisabled : '#a855f7',
           fontSize: 12,
           marginTop: 6,
           fontWeight: isRead ? '400' : '600',
@@ -270,6 +273,7 @@ interface NotifDetailProps {
 
 const NotificationDetailModal: React.FC<NotifDetailProps> = ({ msg, onClose }) => {
   if (!msg) return null;
+  const { colors } = useTheme();
   const timeStr = new Date(msg.createdAt).toLocaleString('vi-VN', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
@@ -279,23 +283,23 @@ const NotificationDetailModal: React.FC<NotifDetailProps> = ({ msg, onClose }) =
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end' }}>
         <View style={{
-          backgroundColor: '#111111',
+          backgroundColor: colors.bgCard,
           borderTopLeftRadius: 24, borderTopRightRadius: 24,
           paddingTop: 16, paddingBottom: 40,
-          borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)',
+          borderTopWidth: 1, borderTopColor: colors.borderSubtle,
           maxHeight: '80%',
         }}>
           {/* Handle */}
           <View style={{
             width: 40, height: 4, borderRadius: 2,
-            backgroundColor: '#333', alignSelf: 'center', marginBottom: 16,
+            backgroundColor: colors.handleBar, alignSelf: 'center', marginBottom: 16,
           }} />
 
           {/* Header */}
           <View style={{
             flexDirection: 'row', alignItems: 'center',
             paddingHorizontal: 20, paddingBottom: 14,
-            borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)',
+            borderBottomWidth: 1, borderBottomColor: colors.borderFaint,
           }}>
             <View style={{
               width: 40, height: 40, borderRadius: 20,
@@ -310,24 +314,24 @@ const NotificationDetailModal: React.FC<NotifDetailProps> = ({ msg, onClose }) =
               </Svg>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>
+              <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: '700' }}>
                 Thông báo hệ thống
               </Text>
-              <Text style={{ color: Neutral.gray500, fontSize: 12, marginTop: 1 }}>
+              <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 1 }}>
                 {timeStr}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={{ padding: 6 }}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-                <Path d="M6 18L18 6M6 6l12 12" stroke={Neutral.gray400} strokeWidth="2" strokeLinecap="round" />
+                <Path d="M6 18L18 6M6 6l12 12" stroke={colors.iconMuted} strokeWidth="2" strokeLinecap="round" />
               </Svg>
             </TouchableOpacity>
           </View>
 
           {/* Full content */}
           <Text style={{
-            color: Neutral.gray100,
+            color: colors.textSecondary,
             fontSize: 15,
             lineHeight: 24,
             paddingHorizontal: 20,
@@ -343,43 +347,49 @@ const NotificationDetailModal: React.FC<NotifDetailProps> = ({ msg, onClose }) =
 
 // ─── Empty States ─────────────────────────────────────────────────────────────
 
-const EmptyDirect: React.FC = () => (
-  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingBottom: 80 }}>
-    <View style={{
-      width: 88, height: 88, borderRadius: 44,
-      backgroundColor: '#1e1e2e', borderWidth: 1, borderColor: 'rgba(124,58,237,0.15)', alignItems: 'center', justifyContent: 'center', marginBottom: 18,
-    }}>
-      <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
-        <Path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z" fill={Neutral.gray700} />
-      </Svg>
+const EmptyDirect: React.FC = () => {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingBottom: 80 }}>
+      <View style={{
+        width: 88, height: 88, borderRadius: 44,
+        backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: 'rgba(124,58,237,0.15)', alignItems: 'center', justifyContent: 'center', marginBottom: 18,
+      }}>
+        <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
+          <Path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z" fill={Neutral.gray700} />
+        </Svg>
+      </View>
+      <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: '700', marginBottom: 8 }}>Chưa có tin nhắn</Text>
+      <Text style={{ color: colors.textMuted, fontSize: 13, textAlign: 'center', lineHeight: 20 }}>
+        Nhấn vào biểu tượng ✏️ phía trên{'\n'}để bắt đầu cuộc trò chuyện mới
+      </Text>
     </View>
-    <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700', marginBottom: 8 }}>Chưa có tin nhắn</Text>
-    <Text style={{ color: Neutral.gray500, fontSize: 13, textAlign: 'center', lineHeight: 20 }}>
-      Nhấn vào biểu tượng ✏️ phía trên{'\n'}để bắt đầu cuộc trò chuyện mới
-    </Text>
-  </View>
-);
+  );
+};
 
-const EmptyNotifications: React.FC = () => (
-  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingBottom: 80 }}>
-    <View style={{
-      width: 88, height: 88, borderRadius: 44,
-      backgroundColor: '#1e1e2e', borderWidth: 1, borderColor: 'rgba(168,85,247,0.2)',
-      alignItems: 'center', justifyContent: 'center', marginBottom: 18,
-    }}>
-      <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
-        <Path
-          d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
-          fill={Neutral.gray700}
-        />
-      </Svg>
+const EmptyNotifications: React.FC = () => {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingBottom: 80 }}>
+      <View style={{
+        width: 88, height: 88, borderRadius: 44,
+        backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: 'rgba(168,85,247,0.2)',
+        alignItems: 'center', justifyContent: 'center', marginBottom: 18,
+      }}>
+        <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
+            fill={Neutral.gray700}
+          />
+        </Svg>
+      </View>
+      <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: '700', marginBottom: 8 }}>Không có thông báo</Text>
+      <Text style={{ color: colors.textMuted, fontSize: 13, textAlign: 'center', lineHeight: 20 }}>
+        Thông báo từ hệ thống sẽ hiện ở đây
+      </Text>
     </View>
-    <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700', marginBottom: 8 }}>Không có thông báo</Text>
-    <Text style={{ color: Neutral.gray500, fontSize: 13, textAlign: 'center', lineHeight: 20 }}>
-      Thông báo từ hệ thống sẽ hiện ở đây
-    </Text>
-  </View>
-);
+  );
+};
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
@@ -518,32 +528,34 @@ export const GroupHubScreen: React.FC = () => {
 
   const TABS = ['Tin nhắn', 'Thông báo'];
 
+  const { colors } = useTheme();
+
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" translucent={false} />
-      <View style={{ flex: 1, backgroundColor: '#0d0d0d' }}>
+      <StatusBar barStyle={colors.statusBarStyle} backgroundColor={colors.statusBarBg} translucent={false} />
+      <View style={{ flex: 1, backgroundColor: colors.bgScreen }}>
 
         {/* Header */}
         <LinearGradient
-          colors={['#111111', '#0d0d0d']}
+          colors={colors.gradientHeader}
           style={{
-            paddingTop: 52,
+            paddingTop: 14,
             paddingBottom: 0,
             borderBottomWidth: 1,
-            borderBottomColor: 'rgba(255,255,255,0.05)',
+            borderBottomColor: colors.borderFaint,
           }}
         >
           <View style={{
             flexDirection: 'row',
             alignItems: 'center',
             paddingHorizontal: 20,
-            marginBottom: 16,
+            marginBottom: 8,
           }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>
+              <Text style={{ color: colors.textPrimary, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>
                 {activeTab === 0 ? 'Tin nhắn' : 'Thông báo'}
               </Text>
-              <Text style={{ color: Neutral.gray500, fontSize: 13, marginTop: 2 }}>
+              <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 1 }}>
                 {activeTab === 0 ? 'Kết nối & trò chuyện' : 'Cập nhật từ hệ thống'}
               </Text>
             </View>
@@ -633,7 +645,7 @@ export const GroupHubScreen: React.FC = () => {
             <Text style={{ color: '#ef4444', fontSize: 14, textAlign: 'center', marginBottom: 14 }}>{error}</Text>
             <TouchableOpacity
               onPress={() => loadAll()}
-              style={{ backgroundColor: '#1e1e2e', borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10 }}
+              style={{ backgroundColor: colors.bgElevated, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10 }}
             >
               <Text style={{ color: Primary[400], fontWeight: '600' }}>Thử lại</Text>
             </TouchableOpacity>
@@ -681,18 +693,18 @@ export const GroupHubScreen: React.FC = () => {
         >
           <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end' }}>
             <View style={{
-              backgroundColor: '#111111',
+              backgroundColor: colors.bgCard,
               borderTopLeftRadius: 24, borderTopRightRadius: 24,
               padding: 24, paddingBottom: 40,
-              borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)',
+              borderTopWidth: 1, borderTopColor: colors.borderSubtle,
             }}>
               <View style={{
                 width: 40, height: 4, borderRadius: 2,
-                backgroundColor: '#333', alignSelf: 'center', marginBottom: 22,
+                backgroundColor: colors.handleBar, alignSelf: 'center', marginBottom: 22,
               }} />
 
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-                <Text style={{ flex: 1, color: '#fff', fontSize: 18, fontWeight: '700' }}>
+                <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 18, fontWeight: '700' }}>
                   Tin nhắn mới
                 </Text>
                 <TouchableOpacity onPress={closeModal} style={{ padding: 6 }}>
@@ -702,14 +714,14 @@ export const GroupHubScreen: React.FC = () => {
                 </TouchableOpacity>
               </View>
 
-              <Text style={{ color: Neutral.gray500, fontSize: 13, marginBottom: 18, lineHeight: 19 }}>
+              <Text style={{ color: colors.textMuted, fontSize: 13, marginBottom: 18, lineHeight: 19 }}>
                 Nhập email hoặc số điện thoại của người bạn muốn nhắn tin
               </Text>
 
               <View style={{
-                backgroundColor: '#1e1e2e', borderRadius: 14,
+                backgroundColor: colors.bgElevated, borderRadius: 14,
                 borderWidth: 1,
-                borderColor: searchInput.trim() ? 'rgba(124,58,237,0.4)' : 'rgba(255,255,255,0.07)',
+                borderColor: searchInput.trim() ? 'rgba(124,58,237,0.4)' : colors.borderFaint,
                 paddingHorizontal: 16, paddingVertical: 14,
                 marginBottom: 8,
               }}>
@@ -717,8 +729,8 @@ export const GroupHubScreen: React.FC = () => {
                   value={searchInput}
                   onChangeText={text => { setSearchInput(text); setSearchError(null); }}
                   placeholder="Email hoặc số điện thoại..."
-                  placeholderTextColor={Neutral.gray600}
-                  style={{ color: '#fff', fontSize: 15 }}
+                  placeholderTextColor={colors.textPlaceholder}
+                  style={{ color: colors.textPrimary, fontSize: 15 }}
                   autoCapitalize="none"
                   keyboardType="email-address"
                   returnKeyType="done"
@@ -737,14 +749,14 @@ export const GroupHubScreen: React.FC = () => {
                 style={{ borderRadius: 14, overflow: 'hidden', marginTop: 10 }}
               >
                 <LinearGradient
-                  colors={searchInput.trim() ? ['#7c3aed', '#ec4899'] : ['#1e1e2e', '#1e1e2e']}
+                  colors={searchInput.trim() ? ['#7c3aed', '#ec4899'] : [colors.bgElevated, colors.bgElevated]}
                   style={{ paddingVertical: 14, alignItems: 'center', justifyContent: 'center' }}
                 >
                   {isSearching ? (
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
                     <Text style={{
-                      color: searchInput.trim() ? '#fff' : Neutral.gray500,
+                      color: searchInput.trim() ? '#fff' : colors.textMuted,
                       fontSize: 15, fontWeight: '700',
                     }}>
                       Bắt đầu trò chuyện

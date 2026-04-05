@@ -44,6 +44,10 @@ export {
   Chip,
 } from './components';
 
+// App Theme tokens (dark / light)
+export { darkColors, lightColors } from './appTheme';
+export type { AppColors } from './appTheme';
+
 // App constants
 export const APP_NAME = 'KafiStock';
 export const API_TIMEOUT = 10000;

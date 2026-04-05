@@ -43,6 +43,9 @@ function toLocalFromDto(msg: ChatMessageDto, fallbackRole: 'user' | 'assistant')
 export async function getAiSessions(): Promise<ChatSessionListItem[]> {
   const res = await apiService.get<ChatSessionListItem[]>('/chat/sessions');
   if (!res.isSuccess) {
+    // 401 = token expired/invalid. The auth system handles redirect to login;
+    // return empty list silently so the AI screen doesn't show an error banner.
+    if (res.message?.includes('401')) return [];
     throw new Error(res.message || 'Không thể tải danh sách hội thoại AI');
   }
   const all = res.data ?? [];
