@@ -28,6 +28,17 @@ export type RootStackParamList = {
   StockDetail: {
     ticker: string;
   };
+  ChatConversation: {
+    sessionId: number;
+    /** 0=System, 1=AI, 2=Direct */
+    sessionType: number;
+    title: string;
+    otherParticipant?: {
+      userId: string;
+      username: string;
+      avatarUrl?: string | null;
+    };
+  };
   NewsDetail: {
     newsItem: {
       id: string;

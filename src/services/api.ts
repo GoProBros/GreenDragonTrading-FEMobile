@@ -15,6 +15,12 @@ export class ApiService {
   private tokenLoaded: Promise<void>;
   private isRefreshing: boolean = false;
   private refreshSubscribers: Array<(token: string) => void> = [];
+  private unauthorizedHandler: (() => void) | null = null;
+
+  /** Register a callback to be invoked when all token refresh attempts fail (401). */
+  setUnauthorizedHandler(handler: (() => void) | null) {
+    this.unauthorizedHandler = handler;
+  }
 
   private constructor() {
     // Load token asynchronously
@@ -180,8 +186,9 @@ export class ApiService {
               // Retry the original request with new token
               return this.request<T>(endpoint, options);
             } else {
-              // Refresh failed, clear token and return error
+              // Refresh failed — clear token and trigger logout
               await this.setToken(null);
+              this.unauthorizedHandler?.();
             }
           } else {
             // Wait for token refresh to complete
@@ -253,6 +260,13 @@ export class ApiService {
 
   async delete<T>(endpoint: string): Promise<ApiResponse<T>> {
     return this.request<T>(endpoint, { method: 'DELETE' });
+  }
+
+  async patch<T>(endpoint: string, body?: unknown): Promise<ApiResponse<T>> {
+    return this.request<T>(endpoint, {
+      method: 'PATCH',
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
   }
 }
 

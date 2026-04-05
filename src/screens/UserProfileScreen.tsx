@@ -14,10 +14,98 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Primary } from '@/constants';
-import Svg, { Path } from 'react-native-svg';
+import { Primary, Neutral } from '@/constants';
+import Svg, { Path, Circle } from 'react-native-svg';
 import { useAuth } from '@/context/AuthContext';
 import { LogoutConfirmDialog } from '@/components/ui';
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function getRoleLabel(role: string | undefined): string {
+  switch (role?.toLowerCase()) {
+    case 'admin': return 'Quản trị viên';
+    case 'premium': return 'Premium';
+    case 'user': return 'Người dùng';
+    default: return role ?? 'Người dùng';
+  }
+}
+
+function getRoleColors(role: string | undefined): [string, string] {
+  switch (role?.toLowerCase()) {
+    case 'admin': return ['#ef4444', '#dc2626'];
+    case 'premium': return ['#f59e0b', '#d97706'];
+    default: return [Primary[600], Primary[700]];
+  }
+}
+
+function getSubscriptionLabel(level: string | undefined): string {
+  switch (level?.toLowerCase()) {
+    case 'premium': return 'Premium';
+    case 'pro': return 'Pro';
+    case 'free': return 'Miễn phí';
+    default: return level ?? 'Miễn phí';
+  }
+}
+
+// ─── Info Row ─────────────────────────────────────────────────────────────────
+
+interface InfoRowProps {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  valueColor?: string;
+}
+
+const InfoRow: React.FC<InfoRowProps> = ({ icon, label, value, valueColor }) => (
+  <View style={{
+    flexDirection: 'row', alignItems: 'center',
+    paddingVertical: 14, paddingHorizontal: 16,
+    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)',
+  }}>
+    <View style={{
+      width: 36, height: 36, borderRadius: 10,
+      backgroundColor: 'rgba(255,255,255,0.06)',
+      alignItems: 'center', justifyContent: 'center',
+      marginRight: 14,
+    }}>
+      {icon}
+    </View>
+    <View style={{ flex: 1 }}>
+      <Text style={{ color: Neutral.gray500, fontSize: 11, fontWeight: '500', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 2 }}>
+        {label}
+      </Text>
+      <Text style={{ color: valueColor ?? '#fff', fontSize: 14, fontWeight: '600' }} numberOfLines={1}>
+        {value}
+      </Text>
+    </View>
+  </View>
+);
+
+// ─── Section Card ──────────────────────────────────────────────────────────────
+
+interface SectionCardProps {
+  title: string;
+  children: React.ReactNode;
+}
+
+const SectionCard: React.FC<SectionCardProps> = ({ title, children }) => (
+  <View style={{ marginHorizontal: 16, marginBottom: 16 }}>
+    <Text style={{ color: Neutral.gray500, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8, marginLeft: 4 }}>
+      {title}
+    </Text>
+    <View style={{
+      backgroundColor: '#111111',
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.06)',
+      overflow: 'hidden',
+    }}>
+      {children}
+    </View>
+  </View>
+);
+
+// ─── Main Screen ──────────────────────────────────────────────────────────────
 
 export const UserProfileScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -34,67 +122,181 @@ export const UserProfileScreen: React.FC = () => {
     ? user.fullName.split(' ').filter(Boolean).slice(-2).map((w: string) => w[0].toUpperCase()).join('')
     : user?.email?.[0]?.toUpperCase() ?? '?';
 
+  const roleColors = getRoleColors(user?.role);
+  const displayName = user?.fullName ?? 'Người dùng';
+  const displayEmail = user?.email ?? '';
+
   return (
     <>
       <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" translucent={false} />
-      <SafeAreaView className="flex-1 bg-[#0d0d0d]">
-        <LinearGradient
-          colors={['#0d0d0d', '#1a1a1a']}
-          className="flex-1"
-        >
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#0d0d0d' }}>
+        <LinearGradient colors={['#0d0d0d', '#1a1a1a']} style={{ flex: 1 }}>
+
           {/* Header */}
-          <View className="flex-row items-center px-4 py-3 border-b border-white/[0.05]">
+          <View style={{
+            flexDirection: 'row', alignItems: 'center',
+            paddingHorizontal: 16, paddingVertical: 14,
+            borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)',
+          }}>
             <TouchableOpacity
               onPress={() => navigation.goBack()}
               hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
               style={{ marginRight: 12 }}
             >
               <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-                <Path
-                  d="M15 18l-6-6 6-6"
-                  stroke="#fff"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
+                <Path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill={Neutral.gray300} />
               </Svg>
             </TouchableOpacity>
-            <Text className="text-xl font-bold text-white">Tài khoản</Text>
+            <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>Tài khoản</Text>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
-            {/* Profile Card */}
-            <View className="mx-4 mt-4 mb-6">
-              <View className="bg-white/[0.05] rounded-2xl p-4 border border-white/[0.08]">
-                <View className="flex-row items-center">
-                  <LinearGradient
-                    colors={[Primary[500], '#14b8a6']}
-                    className="w-16 h-16 rounded-full items-center justify-center"
-                  >
-                    <Text className="text-2xl font-bold text-white">{initials}</Text>
-                  </LinearGradient>
-                  <View className="flex-1 ml-4">
-                    <Text className="text-lg font-bold text-white">{user?.fullName ?? 'Người dùng'}</Text>
-                    <Text className="text-[14px] text-gray-400 mt-1">{user?.email ?? ''}</Text>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+
+            {/* ── Avatar Hero ── */}
+            <View style={{ alignItems: 'center', paddingTop: 32, paddingBottom: 28 }}>
+              {/* Outer glow ring */}
+              <View style={{
+                width: 92, height: 92, borderRadius: 46,
+                borderWidth: 2, borderColor: 'rgba(34,197,94,0.3)',
+                padding: 3,
+                marginBottom: 16,
+              }}>
+                <LinearGradient
+                  colors={[Primary[500], '#14b8a6']}
+                  style={{ flex: 1, borderRadius: 42, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Text style={{ color: '#fff', fontSize: 30, fontWeight: '800' }}>{initials}</Text>
+                </LinearGradient>
+              </View>
+
+              <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800', letterSpacing: -0.5, marginBottom: 4 }}>
+                {displayName}
+              </Text>
+              <Text style={{ color: Neutral.gray400, fontSize: 13, marginBottom: 12 }}>{displayEmail}</Text>
+
+              {/* Role + Subscription badges */}
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <LinearGradient
+                  colors={roleColors}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                  style={{ borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 }}
+                >
+                  <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>
+                    {getRoleLabel(user?.role)}
+                  </Text>
+                </LinearGradient>
+
+                {user?.subscriptionLevel && (
+                  <View style={{
+                    borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4,
+                    backgroundColor: 'rgba(255,255,255,0.08)',
+                    borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
+                  }}>
+                    <Text style={{ color: Neutral.gray200, fontSize: 11, fontWeight: '600' }}>
+                      {getSubscriptionLabel(user.subscriptionLevel)}
+                    </Text>
                   </View>
-                </View>
-                <TouchableOpacity className="mt-4 bg-white/[0.08] rounded-lg py-3 items-center">
-                  <Text className="text-[15px] font-semibold text-primary-400">Chỉnh sửa hồ sơ</Text>
-                </TouchableOpacity>
+                )}
               </View>
             </View>
 
-            {/* Logout Button */}
-            <View className="px-4 py-6">
+            {/* ── Thông tin cá nhân ── */}
+            <SectionCard title="Thông tin cá nhân">
+              <InfoRow
+                icon={
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <Path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z" fill={Primary[400]} />
+                  </Svg>
+                }
+                label="Họ và tên"
+                value={user?.fullName ?? 'Chưa cập nhật'}
+                valueColor={user?.fullName ? '#fff' : Neutral.gray500}
+              />
+              <InfoRow
+                icon={
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <Path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" fill={Primary[400]} />
+                  </Svg>
+                }
+                label="Email"
+                value={displayEmail}
+              />
+              <InfoRow
+                icon={
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <Path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1-9.4 0-17-7.6-17-17 0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z" fill={Primary[400]} />
+                  </Svg>
+                }
+                label="Số điện thoại"
+                value={user?.phoneNumber ?? 'Chưa cập nhật'}
+                valueColor={user?.phoneNumber ? '#fff' : Neutral.gray500}
+              />
+            </SectionCard>
+
+            {/* ── Tài khoản ── */}
+            <SectionCard title="Tài khoản">
+              {user?.subscriptionLevel && (
+                <InfoRow
+                  icon={
+                    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                      <Path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm4.24 16L12 15.45 7.77 18l1.12-4.81-3.73-3.23 4.92-.42L12 5l1.92 4.53 4.92.42-3.73 3.23L16.23 18z" fill='#f59e0b' />
+                    </Svg>
+                  }
+                  label="Gói dịch vụ"
+                  value={getSubscriptionLabel(user.subscriptionLevel)}
+                  valueColor='#fbbf24'
+                />
+              )}
+              <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16 }}>
+                <View style={{
+                  width: 36, height: 36, borderRadius: 10,
+                  backgroundColor: 'rgba(255,255,255,0.06)',
+                  alignItems: 'center', justifyContent: 'center',
+                  marginRight: 14,
+                }}>
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <Path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" fill={user?.isEmailVerified ? '#22c55e' : '#f59e0b'} />
+                  </Svg>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: Neutral.gray500, fontSize: 11, fontWeight: '500', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 2 }}>
+                    Xác thực email
+                  </Text>
+                  <Text style={{ color: user?.isEmailVerified ? '#22c55e' : '#f59e0b', fontSize: 14, fontWeight: '600' }}>
+                    {user?.isEmailVerified ? 'Đã xác thực' : 'Chưa xác thực'}
+                  </Text>
+                </View>
+                {!user?.isEmailVerified && (
+                  <View style={{
+                    backgroundColor: 'rgba(245,158,11,0.15)',
+                    borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5,
+                    borderWidth: 1, borderColor: 'rgba(245,158,11,0.3)',
+                  }}>
+                    <Text style={{ color: '#f59e0b', fontSize: 11, fontWeight: '700' }}>Xác thực</Text>
+                  </View>
+                )}
+              </View>
+            </SectionCard>
+
+            {/* ── Đăng xuất ── */}
+            <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
               <TouchableOpacity
                 onPress={() => setShowLogoutDialog(true)}
-                className="bg-red-500/10 rounded-lg py-3 items-center border border-red-500/30"
+                style={{
+                  backgroundColor: 'rgba(239,68,68,0.08)',
+                  borderRadius: 14, paddingVertical: 15,
+                  alignItems: 'center',
+                  borderWidth: 1, borderColor: 'rgba(239,68,68,0.25)',
+                  flexDirection: 'row', justifyContent: 'center', gap: 8,
+                }}
               >
-                <Text className="text-[15px] font-semibold text-red-500">Đăng xuất</Text>
+                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                  <Path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z" fill="#ef4444" />
+                </Svg>
+                <Text style={{ color: '#ef4444', fontSize: 15, fontWeight: '700' }}>Đăng xuất</Text>
               </TouchableOpacity>
             </View>
 
-            <View className="pb-4" />
           </ScrollView>
         </LinearGradient>
       </SafeAreaView>

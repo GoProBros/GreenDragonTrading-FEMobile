@@ -67,7 +67,7 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const parsedValue = Number(rawValue);
       return Number.isFinite(parsedValue) ? parsedValue : null;
     } catch (err) {
-      console.error('Error reading selected watchlist from storage:', err);
+      console.log('Error reading selected watchlist from storage:', err);
       return null;
     }
   };
@@ -84,7 +84,7 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       await AsyncStorage.setItem(storageKey, id.toString());
     } catch (err) {
-      console.error('Error persisting selected watchlist:', err);
+      console.log('Error persisting selected watchlist:', err);
     }
   };
 
@@ -148,12 +148,12 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       } else {
         const errorMsg = response.message || 'Không thể tải danh sách watchlist';
         setError(errorMsg);
-        console.error('Watchlist fetch failed:', errorMsg);
+        console.log('Watchlist fetch failed:', errorMsg);
       }
     } catch (err) {
       const errorMsg = 'Đã xảy ra lỗi khi tải danh sách watchlist';
       setError(errorMsg);
-      console.error('Error fetching watchlists:', err);
+      console.log('Error fetching watchlists:', err);
     } finally {
       setIsLoading(false);
       setIsFetched(true);
@@ -174,7 +174,7 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     } catch (err) {
       setError('Đã xảy ra lỗi khi tải watchlist');
-      console.error('Error fetching watchlist:', err);
+      console.log('Error fetching watchlist:', err);
     } finally {
       setIsLoading(false);
     }
@@ -193,7 +193,7 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     } catch (err) {
       setActionError('Đã xảy ra lỗi khi tạo watchlist');
-      console.error('Error creating watchlist:', err);
+      console.log('Error creating watchlist:', err);
       return false;
     } finally {
       setIsLoading(false);
@@ -216,7 +216,7 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     } catch (err) {
       setActionError('Đã xảy ra lỗi khi cập nhật watchlist');
-      console.error('Error updating watchlist:', err);
+      console.log('Error updating watchlist:', err);
       return false;
     } finally {
       setIsLoading(false);
@@ -239,7 +239,7 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     } catch (err) {
       setActionError('Đã xảy ra lỗi khi xóa watchlist');
-      console.error('Error deleting watchlist:', err);
+      console.log('Error deleting watchlist:', err);
       return false;
     } finally {
       setIsLoading(false);
@@ -262,7 +262,7 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     } catch (err) {
       setActionError('Đã xảy ra lỗi khi thêm mã vào watchlist');
-      console.error('Error adding ticker:', err);
+      console.log('Error adding ticker:', err);
       return false;
     } finally {
       setIsLoading(false);
@@ -285,7 +285,7 @@ export const WatchlistProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     } catch (err) {
       setActionError('Đã xảy ra lỗi khi xóa mã khỏi watchlist');
-      console.error('Error removing ticker:', err);
+      console.log('Error removing ticker:', err);
       return false;
     } finally {
       setIsLoading(false);

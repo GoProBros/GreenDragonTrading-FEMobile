@@ -7,7 +7,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
-  ActivityIndicator, FlatList, Keyboard, Platform,
+  ActivityIndicator, Keyboard, Platform,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Primary, Neutral, Stock } from '@/constants';
@@ -173,28 +173,24 @@ export const SessionInfoModule: React.FC = () => {
             borderWidth: 1, borderColor: 'rgba(74,222,128,0.15)',
             maxHeight: 160, overflow: 'hidden', marginTop: 4,
           }}>
-            <FlatList
-              data={searchResults}
-              keyExtractor={item => item.ticker}
-              keyboardShouldPersistTaps="handled"
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  onPress={() => selectTicker(item.ticker)}
-                  style={{
-                    flexDirection: 'row', alignItems: 'center',
-                    paddingHorizontal: 12, paddingVertical: 9,
-                    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)',
-                  }}
-                >
-                  <Text style={{ color: Stock.increase, fontWeight: '700', fontSize: 13, width: 48 }}>
-                    {item.ticker}
-                  </Text>
-                  <Text style={{ color: Neutral.gray400, fontSize: 11, flex: 1 }} numberOfLines={1}>
-                    {item.viCompanyName ?? item.enCompanyName ?? ''}
-                  </Text>
-                </TouchableOpacity>
-              )}
-            />
+            {searchResults.map(item => (
+              <TouchableOpacity
+                key={item.ticker}
+                onPress={() => selectTicker(item.ticker)}
+                style={{
+                  flexDirection: 'row', alignItems: 'center',
+                  paddingHorizontal: 12, paddingVertical: 9,
+                  borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)',
+                }}
+              >
+                <Text style={{ color: Stock.increase, fontWeight: '700', fontSize: 13, width: 48 }}>
+                  {item.ticker}
+                </Text>
+                <Text style={{ color: Neutral.gray400, fontSize: 11, flex: 1 }} numberOfLines={1}>
+                  {item.viCompanyName ?? item.enCompanyName ?? ''}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
         )}
       </View>

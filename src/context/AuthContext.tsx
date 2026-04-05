@@ -6,6 +6,7 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import authService from '../services/authService';
+import apiService from '../services/api';
 import { UserDto, LoginRequest, RegisterRequest } from '../types/auth';
 
 interface AuthContextType {
@@ -24,6 +25,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState<UserDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Register unauthorized handler so the API service can trigger logout on token expiry
+  useEffect(() => {
+    apiService.setUnauthorizedHandler(() => {
+      setUser(null);
+      setIsAuthenticated(false);
+    });
+    return () => {
+      apiService.setUnauthorizedHandler(null);
+    };
+  }, []);
 
   // Khởi tạo: kiểm tra xem user đã đăng nhập chưa
   useEffect(() => {

@@ -8,6 +8,10 @@ import type {
   LocalMessage,
   ChatMessageDto,
   ChatMessageSimpleDto,
+  DirectSessionListItem,
+  DirectChatSession,
+  DirectMessage,
+  SessionDetailFull,
 } from '../types/chat';
 
 const AI_SESSION_TYPE_VALUES = [1, '1', 'AI', 'Ai', 'ai'];
@@ -100,4 +104,80 @@ export async function getPreferredAiSessionId(): Promise<number | null> {
 
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+// ─── Direct & System Chat ────────────────────────────────────────────────────
+
+const SYSTEM_SESSION_TYPE_VALUES = [0, '0', 'System', 'system'];
+
+/** GET /chat/direct — list all direct (1-1) sessions */
+export async function getDirectSessions(): Promise<DirectSessionListItem[]> {
+  const res = await apiService.get<DirectSessionListItem[]>('/chat/direct');
+  if (!res.isSuccess) throw new Error(res.message || 'Không thể tải tin nhắn');
+  return res.data ?? [];
+}
+
+/** POST /chat/direct — get or create a direct session by phone/email */
+export async function getOrCreateDirectSession(
+  phoneOrEmail: string,
+): Promise<DirectChatSession | null> {
+  const res = await apiService.post<DirectChatSession>('/chat/direct', { phoneOrEmail });
+  if (!res.isSuccess) throw new Error(res.message || 'Không tìm được người dùng');
+  return res.data ?? null;
+}
+
+/** GET /chat/sessions/{id} — full session detail (AI, Direct, or System) */
+export async function getSessionDetailFull(
+  sessionId: number,
+): Promise<SessionDetailFull | null> {
+  const res = await apiService.get<SessionDetailFull>(`/chat/sessions/${sessionId}`);
+  if (!res.isSuccess) throw new Error(res.message || 'Không thể tải cuộc trò chuyện');
+  return res.data ?? null;
+}
+
+/** POST /chat/sessions/{id}/direct-messages — send a direct message */
+export async function sendDirectMessage(
+  sessionId: number,
+  content: string,
+): Promise<DirectMessage | null> {
+  const res = await apiService.post<DirectMessage>(
+    `/chat/sessions/${sessionId}/direct-messages`,
+    { content },
+  );
+  if (!res.isSuccess) throw new Error(res.message || 'Không thể gửi tin nhắn');
+  return res.data ?? null;
+}
+
+/** PATCH /chat/sessions/{id}/read — mark session as read (fire-and-forget) */
+export async function markSessionAsRead(sessionId: number): Promise<void> {
+  await apiService.patch(`/chat/sessions/${sessionId}/read`, {});
+}
+
+/** GET /chat/sessions — returns only System-type sessions */
+export async function getSystemSessions(): Promise<ChatSessionListItem[]> {
+  const res = await apiService.get<ChatSessionListItem[]>('/chat/sessions');
+  if (!res.isSuccess) return [];
+  const all = res.data ?? [];
+  return all.filter(item => SYSTEM_SESSION_TYPE_VALUES.includes(item.sessionType as never));
+}
+
+/**
+ * Load all system notifications as a flat list of messages.
+ * Finds the first System session, loads its messages, returns them newest-first.
+ * Returns { messages, sessionId } so the caller can mark-as-read.
+ */
+export async function getSystemNotifications(): Promise<{
+  messages: ChatMessageSimpleDto[];
+  sessionId: number | null;
+}> {
+  const sessions = await getSystemSessions();
+  if (sessions.length === 0) return { messages: [], sessionId: null };
+
+  const session = sessions[0];
+  const detail = await getSessionDetailFull(session.id);
+  if (!detail) return { messages: [], sessionId: session.id };
+
+  // Newest first
+  const messages = [...detail.messages].reverse();
+  return { messages, sessionId: session.id };
 }

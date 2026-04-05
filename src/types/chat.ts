@@ -62,3 +62,55 @@ export interface CreateSessionResponse {
   title: string;
   messages: ChatMessageDto[];
 }
+
+// ─── Direct Chat ─────────────────────────────────────────────────────────────
+
+export interface DirectChatParticipant {
+  userId: string;
+  username: string;
+  avatarUrl?: string | null;
+}
+
+export interface DirectSessionListItem {
+  sessionId: number;
+  otherParticipant: DirectChatParticipant;
+  lastMessageContent?: string | null;
+  lastMessageSenderId?: string | null;
+  lastMessageAt?: string | null;
+  myLastReadAt?: string | null;
+  myLastReadMessageId?: number | null;
+  hasUnread: boolean;
+  updatedAt: string;
+}
+
+export interface DirectChatSession {
+  sessionId: number;
+  isNew: boolean;
+  otherParticipant: DirectChatParticipant;
+  createdAt: string;
+  updatedAt: string;
+  myLastReadAt?: string | null;
+  myLastReadMessageId?: number | null;
+}
+
+export interface DirectMessage {
+  id: number;
+  sessionId: number;
+  senderId: string;
+  senderName: string;
+  content: string;
+  createdAt: string;
+  isFromCurrentUser: boolean;
+}
+
+/** Full session detail — works for AI, Direct, and System sessions */
+export interface SessionDetailFull {
+  id: number;
+  title: string;
+  sessionType: number | string;
+  summary: string | null;
+  lastReadAt: string | null;
+  lastReadMessageId: number | null;
+  otherParticipant?: DirectChatParticipant | null;
+  messages: ChatMessageSimpleDto[];
+}

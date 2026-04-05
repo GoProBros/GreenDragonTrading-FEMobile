@@ -18,3 +18,4 @@ export { NotificationScreen } from './NotificationScreen';
 export { UserProfileScreen } from './UserProfileScreen';
 export { AddModuleScreen } from './AddModuleScreen';
 export { StockDetailScreen } from './StockDetailScreen';
+export { ChatConversationScreen } from './ChatConversationScreen';

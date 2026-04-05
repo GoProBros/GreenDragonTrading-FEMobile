@@ -1,27 +1,761 @@
 /**
- * GroupHubScreen - Trang Group Hub
+ * GroupHubScreen — Trung tâm chat: Tin nhắn trực tiếp & Thông báo hệ thống
  */
 
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
   StatusBar,
+  FlatList,
+  TouchableOpacity,
+  RefreshControl,
+  Modal,
+  TextInput,
+  ActivityIndicator,
+  Keyboard,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Primary } from '@/constants';
+import Svg, { Path, Circle } from 'react-native-svg';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { StackNavigationProp } from '@react-navigation/stack';
+import type { RootStackParamList } from '@/types';
+import * as chatService from '@/services/chatService';
+import type { DirectSessionListItem, ChatMessageSimpleDto } from '@/types/chat';
+import { Primary, Neutral } from '@/constants';
+
+type NavProp = StackNavigationProp<RootStackParamList>;
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+const AVATAR_GRADIENT_PAIRS: [string, string][] = [
+  ['#7c3aed', '#a855f7'],
+  ['#db2777', '#ec4899'],
+  ['#dc2626', '#f87171'],
+  ['#d97706', '#fbbf24'],
+  ['#059669', '#34d399'],
+  ['#0891b2', '#22d3ee'],
+  ['#2563eb', '#60a5fa'],
+];
+
+function getAvatarGradient(name: string): [string, string] {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h);
+  return AVATAR_GRADIENT_PAIRS[Math.abs(h) % AVATAR_GRADIENT_PAIRS.length];
+}
+
+function formatRelative(dateStr: string | null | undefined): string {
+  if (!dateStr) return '';
+  const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
+  if (diff < 60) return 'Vừa';
+  if (diff < 3600) return `${Math.floor(diff / 60)} phút trước`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} giờ trước`;
+  if (diff < 604800) return `${Math.floor(diff / 86400)} ngày trước`;
+  return new Date(dateStr).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+// ─── Direct Session Row ───────────────────────────────────────────────────────
+
+interface DirectRowProps {
+  item: DirectSessionListItem;
+  onPress: (item: DirectSessionListItem) => void;
+}
+
+const DirectSessionRow = React.memo(({ item, onPress }: DirectRowProps) => {
+  const name = item.otherParticipant.username;
+  const gradient = getAvatarGradient(name);
+  const initial = name.trim().charAt(0).toUpperCase();
+  const timeStr = formatRelative(item.lastMessageAt ?? item.updatedAt);
+
+  return (
+    <TouchableOpacity
+      onPress={() => onPress(item)}
+      activeOpacity={0.7}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 20,
+        paddingVertical: 14,
+        borderBottomWidth: 1,
+        borderBottomColor: 'rgba(255,255,255,0.04)',
+      }}
+    >
+      {/* Avatar with unread dot */}
+      <View style={{ marginRight: 14 }}>
+        <View style={{ width: 50, height: 50, borderRadius: 25, overflow: 'hidden' }}>
+          <LinearGradient
+            colors={gradient}
+            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700' }}>{initial}</Text>
+          </LinearGradient>
+        </View>
+        {item.hasUnread && (
+          <View style={{
+            position: 'absolute', top: 0, right: 0,
+            width: 14, height: 14, borderRadius: 7,
+            backgroundColor: '#7c3aed',
+            borderWidth: 2, borderColor: '#0d0d0d',
+          }} />
+        )}
+      </View>
+
+      {/* Info */}
+      <View style={{ flex: 1, marginRight: 8 }}>
+        <Text
+          style={{
+            color: item.hasUnread ? '#fff' : Neutral.gray200,
+            fontSize: 15,
+            fontWeight: item.hasUnread ? '700' : '600',
+            marginBottom: 4,
+          }}
+          numberOfLines={1}
+        >
+          {name}
+        </Text>
+        <Text
+          style={{
+            color: item.hasUnread ? Neutral.gray300 : Neutral.gray500,
+            fontSize: 13,
+            fontWeight: item.hasUnread ? '500' : '400',
+          }}
+          numberOfLines={1}
+        >
+          {item.lastMessageContent ?? 'Bắt đầu trò chuyện'}
+        </Text>
+      </View>
+
+      {/* Time */}
+      <Text style={{
+        color: item.hasUnread ? '#a78bfa' : Neutral.gray600,
+        fontSize: 12,
+        fontWeight: item.hasUnread ? '700' : '400',
+      }}>
+        {timeStr}
+      </Text>
+    </TouchableOpacity>
+  );
+});
+
+// ─── Notification Card (Facebook-style) ──────────────────────────────────────
+
+interface NotifCardProps {
+  item: ChatMessageSimpleDto;
+  isRead: boolean;
+  onPress: (msg: ChatMessageSimpleDto) => void;
+}
+
+const NotificationCard = React.memo(({ item, isRead, onPress }: NotifCardProps) => {
+  const timeStr = formatRelative(item.createdAt);
+  // First line as bold "title" (up to ~60 chars), rest as body
+  const lines = item.content.split('\n').filter(l => l.trim().length > 0);
+  const headline = lines[0] ?? '';
+  const body = lines.slice(1).join('\n').trim();
+
+  return (
+    <TouchableOpacity
+      onPress={() => onPress(item)}
+      activeOpacity={0.7}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        borderBottomWidth: 1,
+        borderBottomColor: 'rgba(255,255,255,0.04)',
+        backgroundColor: isRead ? 'transparent' : 'rgba(168,85,247,0.05)',
+      }}
+    >
+      {/* Bell icon container */}
+      <View style={{
+        width: 48, height: 48, borderRadius: 24,
+        borderWidth: 1,
+        borderColor: isRead ? 'rgba(168,85,247,0.15)' : 'rgba(168,85,247,0.5)',
+        overflow: 'hidden',
+        marginRight: 14, flexShrink: 0,
+      }}>
+        {isRead ? (
+          <View style={{ flex: 1, backgroundColor: '#1a1a2e', alignItems: 'center', justifyContent: 'center' }}>
+            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
+                fill="#6b21a8"
+              />
+            </Svg>
+          </View>
+        ) : (
+          <LinearGradient
+            colors={['#3d1f6e', '#5b1a47']}
+            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
+                fill="#d8b4fe"
+              />
+            </Svg>
+          </LinearGradient>
+        )}
+      </View>
+
+      {/* Text content */}
+      <View style={{ flex: 1 }}>
+        {/* Label */}
+        <Text style={{
+          color: isRead ? Neutral.gray600 : '#a855f7',
+          fontSize: 11,
+          fontWeight: '600',
+          textTransform: 'uppercase',
+          letterSpacing: 0.5,
+          marginBottom: 4,
+        }}>
+          Thông báo hệ thống
+        </Text>
+
+        {/* Headline */}
+        <Text
+          style={{
+            color: isRead ? Neutral.gray300 : '#fff',
+            fontSize: 14,
+            fontWeight: isRead ? '500' : '700',
+            lineHeight: 20,
+            marginBottom: body.length > 0 ? 4 : 0,
+          }}
+          numberOfLines={2}
+        >
+          {headline}
+        </Text>
+
+        {/* Body preview */}
+        {body.length > 0 && (
+          <Text
+            style={{ color: Neutral.gray500, fontSize: 13, lineHeight: 19 }}
+            numberOfLines={2}
+          >
+            {body}
+          </Text>
+        )}
+
+        {/* Timestamp */}
+        <Text style={{
+          color: isRead ? Neutral.gray600 : '#a855f7',
+          fontSize: 12,
+          marginTop: 6,
+          fontWeight: isRead ? '400' : '600',
+        }}>
+          {timeStr}
+        </Text>
+      </View>
+
+      {/* Unread dot */}
+      {!isRead && (
+        <View style={{
+          width: 10, height: 10, borderRadius: 5,
+          backgroundColor: '#a855f7',
+          marginLeft: 10, marginTop: 4, flexShrink: 0,
+        }} />
+      )}
+    </TouchableOpacity>
+  );
+});
+
+// ─── Notification Detail Modal ────────────────────────────────────────────────
+
+interface NotifDetailProps {
+  msg: ChatMessageSimpleDto | null;
+  onClose: () => void;
+}
+
+const NotificationDetailModal: React.FC<NotifDetailProps> = ({ msg, onClose }) => {
+  if (!msg) return null;
+  const timeStr = new Date(msg.createdAt).toLocaleString('vi-VN', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  });
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end' }}>
+        <View style={{
+          backgroundColor: '#111111',
+          borderTopLeftRadius: 24, borderTopRightRadius: 24,
+          paddingTop: 16, paddingBottom: 40,
+          borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)',
+          maxHeight: '80%',
+        }}>
+          {/* Handle */}
+          <View style={{
+            width: 40, height: 4, borderRadius: 2,
+            backgroundColor: '#333', alignSelf: 'center', marginBottom: 16,
+          }} />
+
+          {/* Header */}
+          <View style={{
+            flexDirection: 'row', alignItems: 'center',
+            paddingHorizontal: 20, paddingBottom: 14,
+            borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)',
+          }}>
+            <View style={{
+              width: 40, height: 40, borderRadius: 20,
+              backgroundColor: '#2d1a4a', borderWidth: 1, borderColor: 'rgba(168,85,247,0.4)',
+              alignItems: 'center', justifyContent: 'center', marginRight: 12,
+            }}>
+              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
+                  fill="#a855f7"
+                />
+              </Svg>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>
+                Thông báo hệ thống
+              </Text>
+              <Text style={{ color: Neutral.gray500, fontSize: 12, marginTop: 1 }}>
+                {timeStr}
+              </Text>
+            </View>
+            <TouchableOpacity onPress={onClose} style={{ padding: 6 }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+                <Path d="M6 18L18 6M6 6l12 12" stroke={Neutral.gray400} strokeWidth="2" strokeLinecap="round" />
+              </Svg>
+            </TouchableOpacity>
+          </View>
+
+          {/* Full content */}
+          <Text style={{
+            color: Neutral.gray100,
+            fontSize: 15,
+            lineHeight: 24,
+            paddingHorizontal: 20,
+            paddingTop: 18,
+          }}>
+            {msg.content}
+          </Text>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+// ─── Empty States ─────────────────────────────────────────────────────────────
+
+const EmptyDirect: React.FC = () => (
+  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingBottom: 80 }}>
+    <View style={{
+      width: 88, height: 88, borderRadius: 44,
+      backgroundColor: '#1e1e2e', borderWidth: 1, borderColor: 'rgba(124,58,237,0.15)', alignItems: 'center', justifyContent: 'center', marginBottom: 18,
+    }}>
+      <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
+        <Path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z" fill={Neutral.gray700} />
+      </Svg>
+    </View>
+    <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700', marginBottom: 8 }}>Chưa có tin nhắn</Text>
+    <Text style={{ color: Neutral.gray500, fontSize: 13, textAlign: 'center', lineHeight: 20 }}>
+      Nhấn vào biểu tượng ✏️ phía trên{'\n'}để bắt đầu cuộc trò chuyện mới
+    </Text>
+  </View>
+);
+
+const EmptyNotifications: React.FC = () => (
+  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingBottom: 80 }}>
+    <View style={{
+      width: 88, height: 88, borderRadius: 44,
+      backgroundColor: '#1e1e2e', borderWidth: 1, borderColor: 'rgba(168,85,247,0.2)',
+      alignItems: 'center', justifyContent: 'center', marginBottom: 18,
+    }}>
+      <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
+          fill={Neutral.gray700}
+        />
+      </Svg>
+    </View>
+    <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700', marginBottom: 8 }}>Không có thông báo</Text>
+    <Text style={{ color: Neutral.gray500, fontSize: 13, textAlign: 'center', lineHeight: 20 }}>
+      Thông báo từ hệ thống sẽ hiện ở đây
+    </Text>
+  </View>
+);
+
+// ─── Main Screen ──────────────────────────────────────────────────────────────
 
 export const GroupHubScreen: React.FC = () => {
+  const navigation = useNavigation<NavProp>();
+  const [activeTab, setActiveTab] = useState<0 | 1>(0);
+
+  // Direct chat
+  const [directSessions, setDirectSessions] = useState<DirectSessionListItem[]>([]);
+
+  // System notifications (flat message list)
+  const [notifications, setNotifications] = useState<ChatMessageSimpleDto[]>([]);
+  const [systemSessionId, setSystemSessionId] = useState<number | null>(null);
+  // Track which message IDs have been "read" locally (opened detail modal)
+  const [readIds, setReadIds] = useState<Set<number>>(new Set());
+  // Detail modal
+  const [selectedNotif, setSelectedNotif] = useState<ChatMessageSimpleDto | null>(null);
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // New direct chat modal
+  const [modalVisible, setModalVisible] = useState(false);
+  const [searchInput, setSearchInput] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  const loadAll = useCallback(async (refresh = false) => {
+    if (refresh) setIsRefreshing(true);
+    else setIsLoading(true);
+    setError(null);
+    try {
+      const [direct, systemResult] = await Promise.all([
+        chatService.getDirectSessions().catch(() => [] as DirectSessionListItem[]),
+        chatService.getSystemNotifications().catch(() => ({ messages: [], sessionId: null })),
+      ]);
+      setDirectSessions(direct);
+      setNotifications(systemResult.messages);
+      setSystemSessionId(systemResult.sessionId);
+    } catch {
+      setError('Không thể tải dữ liệu');
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadAll();
+    }, [loadAll]),
+  );
+
+  const handleDirectPress = useCallback((item: DirectSessionListItem) => {
+    navigation.navigate('ChatConversation', {
+      sessionId: item.sessionId,
+      sessionType: 2,
+      title: item.otherParticipant.username,
+      otherParticipant: item.otherParticipant,
+    });
+  }, [navigation]);
+
+  const handleNotifPress = useCallback((msg: ChatMessageSimpleDto) => {
+    setSelectedNotif(msg);
+    // Mark as locally read
+    setReadIds(prev => {
+      const next = new Set(prev);
+      next.add(msg.id);
+      return next;
+    });
+    // Fire-and-forget mark session as read
+    if (systemSessionId !== null) {
+      chatService.markSessionAsRead(systemSessionId).catch(() => undefined);
+    }
+  }, [systemSessionId]);
+
+  const closeDetail = useCallback(() => setSelectedNotif(null), []);
+
+  const handleFindUser = useCallback(async () => {
+    const q = searchInput.trim();
+    if (!q) return;
+    Keyboard.dismiss();
+    setIsSearching(true);
+    setSearchError(null);
+    try {
+      const session = await chatService.getOrCreateDirectSession(q);
+      if (session) {
+        setModalVisible(false);
+        setSearchInput('');
+        navigation.navigate('ChatConversation', {
+          sessionId: session.sessionId,
+          sessionType: 2,
+          title: session.otherParticipant.username,
+          otherParticipant: session.otherParticipant,
+        });
+      }
+    } catch (e) {
+      setSearchError(e instanceof Error ? e.message : 'Không tìm thấy người dùng');
+    } finally {
+      setIsSearching(false);
+    }
+  }, [searchInput, navigation]);
+
+  const openModal = useCallback(() => {
+    setSearchInput('');
+    setSearchError(null);
+    setModalVisible(true);
+  }, []);
+
+  const closeModal = useCallback(() => setModalVisible(false), []);
+
+  const renderDirectItem = useCallback(({ item }: { item: DirectSessionListItem }) => (
+    <DirectSessionRow item={item} onPress={handleDirectPress} />
+  ), [handleDirectPress]);
+
+  const renderNotifItem = useCallback(({ item }: { item: ChatMessageSimpleDto }) => (
+    <NotificationCard
+      item={item}
+      isRead={item.isUnreadForCurrentUser === false || readIds.has(item.id)}
+      onPress={handleNotifPress}
+    />
+  ), [readIds, handleNotifPress]);
+
+  const unreadNotifCount = notifications.filter(
+    n => n.isUnreadForCurrentUser && !readIds.has(n.id)
+  ).length;
+
+  const refreshControl = (
+    <RefreshControl
+      refreshing={isRefreshing}
+      onRefresh={() => loadAll(true)}
+      tintColor="#a78bfa"
+    />
+  );
+
+  const TABS = ['Tin nhắn', 'Thông báo'];
+
   return (
     <>
       <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" translucent={false} />
       <View style={{ flex: 1, backgroundColor: '#0d0d0d' }}>
+
+        {/* Header */}
         <LinearGradient
-          colors={['#0d0d0d', '#1a1a1a']}
-          style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+          colors={['#111111', '#0d0d0d']}
+          style={{
+            paddingTop: 52,
+            paddingBottom: 0,
+            borderBottomWidth: 1,
+            borderBottomColor: 'rgba(255,255,255,0.05)',
+          }}
         >
-          <Text style={{ color: Primary[400], fontSize: 24, fontWeight: '700' }}>Sắp ra mắt</Text>
+          <View style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: 20,
+            marginBottom: 16,
+          }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>
+                {activeTab === 0 ? 'Tin nhắn' : 'Thông báo'}
+              </Text>
+              <Text style={{ color: Neutral.gray500, fontSize: 13, marginTop: 2 }}>
+                {activeTab === 0 ? 'Kết nối & trò chuyện' : 'Cập nhật từ hệ thống'}
+              </Text>
+            </View>
+
+            {/* New chat button — only on Direct tab */}
+            {activeTab === 0 && (
+              <TouchableOpacity
+                onPress={openModal}
+                style={{
+                  width: 42, height: 42, borderRadius: 21,
+                  backgroundColor: 'rgba(124,58,237,0.15)',
+                  borderWidth: 1, borderColor: 'rgba(124,58,237,0.3)',
+                  alignItems: 'center', justifyContent: 'center',
+                }}
+              >
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                  <Path
+                    d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
+                    fill="#a78bfa"
+                  />
+                </Svg>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Sub-tabs */}
+          <View style={{ flexDirection: 'row', paddingHorizontal: 20 }}>
+            {TABS.map((tab, i) => (
+              <TouchableOpacity
+                key={tab}
+                onPress={() => setActiveTab(i as 0 | 1)}
+                style={{
+                  marginRight: 24,
+                  paddingTop: 10,
+                  paddingBottom: 0,
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                  <Text style={{
+                    color: activeTab === i ? '#c4b5fd' : Neutral.gray500,
+                    fontSize: 14,
+                    fontWeight: activeTab === i ? '700' : '500',
+                  }}>
+                    {tab}
+                  </Text>
+                  {/* unread badge on Thông báo tab */}
+                  {i === 1 && unreadNotifCount > 0 && (
+                    <LinearGradient
+                      colors={['#7c3aed', '#ec4899']}
+                      start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                      style={{
+                        marginLeft: 6,
+                        minWidth: 18, height: 18, borderRadius: 9,
+                        alignItems: 'center', justifyContent: 'center',
+                        paddingHorizontal: 4,
+                      }}
+                    >
+                      <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>
+                        {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+                      </Text>
+                    </LinearGradient>
+                  )}
+                </View>
+                {activeTab === i ? (
+                  <LinearGradient
+                    colors={['#7c3aed', '#ec4899']}
+                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                    style={{ height: 2.5, width: '100%', borderRadius: 2 }}
+                  />
+                ) : (
+                  <View style={{ height: 2.5 }} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
         </LinearGradient>
+
+        {/* Content area */}
+        {isLoading ? (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            <ActivityIndicator size="large" color="#a78bfa" />
+          </View>
+        ) : error ? (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
+            <Text style={{ color: '#ef4444', fontSize: 14, textAlign: 'center', marginBottom: 14 }}>{error}</Text>
+            <TouchableOpacity
+              onPress={() => loadAll()}
+              style={{ backgroundColor: '#1e1e2e', borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10 }}
+            >
+              <Text style={{ color: Primary[400], fontWeight: '600' }}>Thử lại</Text>
+            </TouchableOpacity>
+          </View>
+        ) : activeTab === 0 ? (
+          directSessions.length === 0 ? <EmptyDirect /> : (
+            <FlatList
+              data={directSessions}
+              renderItem={renderDirectItem}
+              keyExtractor={item => String(item.sessionId)}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: 100 }}
+              refreshControl={refreshControl}
+              removeClippedSubviews
+              initialNumToRender={15}
+              maxToRenderPerBatch={10}
+            />
+          )
+        ) : (
+          notifications.length === 0 ? <EmptyNotifications /> : (
+            <FlatList
+              data={notifications}
+              renderItem={renderNotifItem}
+              keyExtractor={item => String(item.id)}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: 100 }}
+              refreshControl={refreshControl}
+              removeClippedSubviews
+              initialNumToRender={20}
+              maxToRenderPerBatch={10}
+              extraData={readIds}
+            />
+          )
+        )}
+
+        {/* ─── Notification Detail Modal ──────────────────────────────────── */}
+        <NotificationDetailModal msg={selectedNotif} onClose={closeDetail} />
+
+        {/* ─── New Direct Chat Modal ───────────────────────────────────────── */}
+        <Modal
+          visible={modalVisible}
+          transparent
+          animationType="slide"
+          onRequestClose={closeModal}
+        >
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end' }}>
+            <View style={{
+              backgroundColor: '#111111',
+              borderTopLeftRadius: 24, borderTopRightRadius: 24,
+              padding: 24, paddingBottom: 40,
+              borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)',
+            }}>
+              <View style={{
+                width: 40, height: 4, borderRadius: 2,
+                backgroundColor: '#333', alignSelf: 'center', marginBottom: 22,
+              }} />
+
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                <Text style={{ flex: 1, color: '#fff', fontSize: 18, fontWeight: '700' }}>
+                  Tin nhắn mới
+                </Text>
+                <TouchableOpacity onPress={closeModal} style={{ padding: 6 }}>
+                  <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+                    <Path d="M6 18L18 6M6 6l12 12" stroke={Neutral.gray400} strokeWidth="2" strokeLinecap="round" />
+                  </Svg>
+                </TouchableOpacity>
+              </View>
+
+              <Text style={{ color: Neutral.gray500, fontSize: 13, marginBottom: 18, lineHeight: 19 }}>
+                Nhập email hoặc số điện thoại của người bạn muốn nhắn tin
+              </Text>
+
+              <View style={{
+                backgroundColor: '#1e1e2e', borderRadius: 14,
+                borderWidth: 1,
+                borderColor: searchInput.trim() ? 'rgba(124,58,237,0.4)' : 'rgba(255,255,255,0.07)',
+                paddingHorizontal: 16, paddingVertical: 14,
+                marginBottom: 8,
+              }}>
+                <TextInput
+                  value={searchInput}
+                  onChangeText={text => { setSearchInput(text); setSearchError(null); }}
+                  placeholder="Email hoặc số điện thoại..."
+                  placeholderTextColor={Neutral.gray600}
+                  style={{ color: '#fff', fontSize: 15 }}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  returnKeyType="done"
+                  onSubmitEditing={handleFindUser}
+                  autoFocus
+                />
+              </View>
+
+              {searchError !== null && (
+                <Text style={{ color: '#ef4444', fontSize: 13, marginBottom: 10 }}>{searchError}</Text>
+              )}
+
+              <TouchableOpacity
+                onPress={handleFindUser}
+                disabled={!searchInput.trim() || isSearching}
+                style={{ borderRadius: 14, overflow: 'hidden', marginTop: 10 }}
+              >
+                <LinearGradient
+                  colors={searchInput.trim() ? ['#7c3aed', '#ec4899'] : ['#1e1e2e', '#1e1e2e']}
+                  style={{ paddingVertical: 14, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  {isSearching ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Text style={{
+                      color: searchInput.trim() ? '#fff' : Neutral.gray500,
+                      fontSize: 15, fontWeight: '700',
+                    }}>
+                      Bắt đầu trò chuyện
+                    </Text>
+                  )}
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+
       </View>
     </>
   );

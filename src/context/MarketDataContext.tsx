@@ -3,7 +3,7 @@
  * Manages real-time market data state and SignalR connection
  */
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { HubConnectionState } from '@microsoft/signalr';
 import marketDataService from '../services/marketDataService';
 import { MarketSymbolDto } from '../types/marketData';
@@ -17,7 +17,16 @@ interface MarketDataContextType {
   getSymbolData: (ticker: string) => MarketSymbolDto | undefined;
 }
 
+/** Stable context — only changes when connection state changes, NOT on every data update. */
+interface MarketDataActionsType {
+  isConnected: boolean;
+  subscribeToSymbols: (symbols: string[]) => void;
+  unsubscribeFromSymbols: (symbols: string[]) => void;
+  getSymbolData: (ticker: string) => MarketSymbolDto | undefined;
+}
+
 const MarketDataContext = createContext<MarketDataContextType | undefined>(undefined);
+const MarketDataActionsContext = createContext<MarketDataActionsType | undefined>(undefined);
 
 export const MarketDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [marketData, setMarketData] = useState<Map<string, MarketSymbolDto>>(new Map());
@@ -119,9 +128,10 @@ export const MarketDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
   }, [handleMarketDataUpdate]);
 
-  // Get symbol data
+  // Get symbol data — read directly from service latestData (synchronously updated)
+  // to avoid the 1-frame RAF lag of marketDataRef.current
   const getSymbolData = useCallback((ticker: string): MarketSymbolDto | undefined => {
-    return marketDataRef.current.get(ticker.toUpperCase());
+    return marketDataService.getSymbolSnapshot(ticker);
   }, []);
 
   const value: MarketDataContextType = {
@@ -133,9 +143,18 @@ export const MarketDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     getSymbolData,
   };
 
+  const actionsValue = useMemo<MarketDataActionsType>(() => ({
+    isConnected: connectionState === HubConnectionState.Connected,
+    subscribeToSymbols,
+    unsubscribeFromSymbols,
+    getSymbolData,
+  }), [connectionState, subscribeToSymbols, unsubscribeFromSymbols, getSymbolData]);
+
   return (
     <MarketDataContext.Provider value={value}>
-      {children}
+      <MarketDataActionsContext.Provider value={actionsValue}>
+        {children}
+      </MarketDataActionsContext.Provider>
     </MarketDataContext.Provider>
   );
 };
@@ -144,6 +163,15 @@ export const useMarketData = (): MarketDataContextType => {
   const context = useContext(MarketDataContext);
   if (context === undefined) {
     throw new Error('useMarketData must be used within a MarketDataProvider');
+  }
+  return context;
+};
+
+/** Stable hook — does NOT re-render on every price update. Use for screens managing subscriptions. */
+export const useMarketDataActions = (): MarketDataActionsType => {
+  const context = useContext(MarketDataActionsContext);
+  if (context === undefined) {
+    throw new Error('useMarketDataActions must be used within a MarketDataProvider');
   }
   return context;
 };

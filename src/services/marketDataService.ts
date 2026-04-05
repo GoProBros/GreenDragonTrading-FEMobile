@@ -30,6 +30,7 @@ class MarketDataService {
   private indexDataCallbacks: Set<IndexDataCallback> = new Set();
   private subscribedIndexCodes: Set<string> = new Set();
   private stateCallbacks: Set<ConnectionStateCallback> = new Set();
+  private latestData: Map<string, MarketSymbolDto> = new Map();
   private reconnectAttempts = 0;
   private maxReconnectAttempts = 5;
   private isManuallyDisconnected = false;
@@ -192,6 +193,20 @@ class MarketDataService {
           }
         });
 
+        // Handle current candle push from server (alias for ReceiveOhlcvUpdate)
+        this.connection.on('ReceiveCurrentCandle', (rawData: Record<string, unknown>) => {
+          try {
+            const candle = parseOhlcvCandle(rawData);
+            if (!candle?.ticker || !candle?.timeframe) return;
+            const key = `${candle.ticker.toUpperCase()}:${candle.timeframe.toUpperCase()}`;
+            this.ohlcvSubscribers.get(key)?.forEach(cb => {
+              try { cb(candle); } catch (e) { console.error('[OHLCV] callback error', e); }
+            });
+          } catch (error) {
+            console.error('[OHLCV] ReceiveCurrentCandle parse error:', error, rawData);
+          }
+        });
+
         // Connection state handlers
         this.connection.onreconnecting(() => {
           console.log('SignalR reconnecting...');
@@ -346,7 +361,9 @@ class MarketDataService {
    * Handle incoming market data update
    */
   private handleMarketDataUpdate(data: MarketSymbolDto): void {
-    const callbacks = this.subscribers.get(data.ticker.toUpperCase());
+    const upper = data.ticker.toUpperCase();
+    this.latestData.set(upper, data);
+    const callbacks = this.subscribers.get(upper);
     if (callbacks) {
       callbacks.forEach((callback) => {
         try {
@@ -356,6 +373,28 @@ class MarketDataService {
         }
       });
     }
+  }
+
+  /** Get the most recent snapshot for a ticker (no subscription). */
+  getSymbolSnapshot(ticker: string): MarketSymbolDto | undefined {
+    return this.latestData.get(ticker.toUpperCase());
+  }
+
+  /**
+   * Register a per-ticker callback that fires when that ticker's data updates.
+   * Does NOT send a SignalR SubscribeToSymbols — piggybacks on existing subscription.
+   * Returns an unsub function.
+   */
+  onTickerData(ticker: string, callback: MarketDataCallback): () => void {
+    const upper = ticker.toUpperCase();
+    if (!this.subscribers.has(upper)) {
+      this.subscribers.set(upper, new Set());
+    }
+    this.subscribers.get(upper)!.add(callback);
+    return () => {
+      this.subscribers.get(upper)?.delete(callback);
+      // Don't delete the key — avoid accidentally triggering server unsubscribe
+    };
   }
 
   /**

@@ -7,7 +7,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
-  ActivityIndicator, FlatList, Keyboard, Platform,
+  ActivityIndicator, Keyboard, Platform,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Primary, Neutral, Stock } from '@/constants';
@@ -210,28 +210,24 @@ export const OrderMatchingModule: React.FC = () => {
             borderWidth: 1, borderColor: 'rgba(74,222,128,0.15)',
             maxHeight: 160, overflow: 'hidden',
           }}>
-            <FlatList
-              data={searchResults}
-              keyExtractor={item => item.ticker}
-              keyboardShouldPersistTaps="handled"
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  onPress={() => selectTicker(item.ticker)}
-                  style={{
-                    flexDirection: 'row', alignItems: 'center',
-                    paddingHorizontal: 12, paddingVertical: 9,
-                    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)',
-                  }}
-                >
-                  <Text style={{ color: Stock.increase, fontWeight: '700', fontSize: 13, width: 48 }}>
-                    {item.ticker}
-                  </Text>
-                  <Text style={{ color: Neutral.gray400, fontSize: 11, flex: 1 }} numberOfLines={1}>
-                    {item.viCompanyName ?? item.enCompanyName ?? ''}
-                  </Text>
-                </TouchableOpacity>
-              )}
-            />
+            {searchResults.map(item => (
+              <TouchableOpacity
+                key={item.ticker}
+                onPress={() => selectTicker(item.ticker)}
+                style={{
+                  flexDirection: 'row', alignItems: 'center',
+                  paddingHorizontal: 12, paddingVertical: 9,
+                  borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)',
+                }}
+              >
+                <Text style={{ color: Stock.increase, fontWeight: '700', fontSize: 13, width: 48 }}>
+                  {item.ticker}
+                </Text>
+                <Text style={{ color: Neutral.gray400, fontSize: 11, flex: 1 }} numberOfLines={1}>
+                  {item.viCompanyName ?? item.enCompanyName ?? ''}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
         )}
       </View>
@@ -280,13 +276,8 @@ export const OrderMatchingModule: React.FC = () => {
             </Text>
           </View>
         ) : (
-          <FlatList
-            data={trades}
-            keyExtractor={item => String(item.id)}
-            scrollEnabled={true}
-            nestedScrollEnabled={true}
-            showsVerticalScrollIndicator={false}
-            renderItem={({ item: trade }) => {
+          <View style={{ paddingHorizontal: 0 }}>
+            {trades.map(trade => {
               const isBuy  = trade.side === 'B';
               const isSell = trade.side === 'S';
               const pColor = getPriceColor(trade.price, refPrice, ceiling, floor);
@@ -296,27 +287,22 @@ export const OrderMatchingModule: React.FC = () => {
                 : isSell
                 ? 'rgba(153,27,27,0.45)'
                 : 'transparent';
-
               return (
-                <View style={{
+                <View key={String(trade.id)} style={{
                   flexDirection: 'row', alignItems: 'center',
                   height: 30, borderRadius: 4, marginBottom: 2,
                   overflow: 'hidden',
                   backgroundColor: bgFrom,
                 }}>
-                  {/* Time */}
                   <Text style={{ width: 74, fontSize: 11, color: Neutral.gray400, fontVariant: ['tabular-nums'], paddingLeft: 4 }}>
                     {trade.time}
                   </Text>
-                  {/* Price */}
                   <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: pColor, textAlign: 'center', fontVariant: ['tabular-nums'] }}>
                     {fmtPrice(trade.price)}
                   </Text>
-                  {/* Volume */}
                   <Text style={{ flex: 1, fontSize: 12, color: vColor, textAlign: 'center', fontVariant: ['tabular-nums'] }}>
                     {trade.volume.toLocaleString('vi-VN')}
                   </Text>
-                  {/* Side badge */}
                   <View style={{ width: 44, alignItems: 'flex-end', paddingRight: 4 }}>
                     <View style={{
                       backgroundColor: isBuy ? Stock.increase + '33' : isSell ? Stock.decrease + '33' : 'transparent',
@@ -332,8 +318,8 @@ export const OrderMatchingModule: React.FC = () => {
                   </View>
                 </View>
               );
-            }}
-          />
+            })}
+          </View>
         )}
       </View>
     </View>

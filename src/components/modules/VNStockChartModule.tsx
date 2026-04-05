@@ -12,7 +12,6 @@ import {
   TextInput,
   TouchableOpacity,
   ActivityIndicator,
-  FlatList,
   Keyboard,
   Dimensions,
   Platform,
@@ -445,26 +444,22 @@ export const VNStockChartModule: React.FC = () => {
             borderWidth: 1, borderColor: 'rgba(74,222,128,0.15)',
             maxHeight: 180, overflow: 'hidden',
           }}>
-            <FlatList
-              data={searchResults}
-              keyExtractor={item => item.ticker}
-              keyboardShouldPersistTaps="handled"
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  onPress={() => selectTicker(item.ticker)}
-                  style={{
-                    flexDirection: 'row', alignItems: 'center',
-                    paddingHorizontal: 14, paddingVertical: 10,
-                    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)',
-                  }}
-                >
-                  <Text style={{ color: Primary[500] + '88', fontWeight: '700', fontSize: 14, width: 52 }}>{item.ticker}</Text>
-                  <Text style={{ color: Neutral.gray400, fontSize: 12, flex: 1 }} numberOfLines={1}>
-                    {item.viCompanyName ?? item.enCompanyName ?? ''}
-                  </Text>
-                </TouchableOpacity>
-              )}
-            />
+            {searchResults.map(item => (
+              <TouchableOpacity
+                key={item.ticker}
+                onPress={() => selectTicker(item.ticker)}
+                style={{
+                  flexDirection: 'row', alignItems: 'center',
+                  paddingHorizontal: 14, paddingVertical: 10,
+                  borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)',
+                }}
+              >
+                <Text style={{ color: Primary[500] + '88', fontWeight: '700', fontSize: 14, width: 52 }}>{item.ticker}</Text>
+                <Text style={{ color: Neutral.gray400, fontSize: 12, flex: 1 }} numberOfLines={1}>
+                  {item.viCompanyName ?? item.enCompanyName ?? ''}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
         )}
       </View>

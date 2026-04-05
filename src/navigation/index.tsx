@@ -10,6 +10,7 @@ import {
   AddModuleScreen,
   StockDetailScreen,
   AIChatHistoryScreen,
+  ChatConversationScreen,
 } from '@/screens';
 import { RootStackParamList, AuthStackParamList } from '@/types';
 import { useAuth } from '@/context/AuthContext';
@@ -41,6 +42,7 @@ const RootNavigatorContent: React.FC = () => {
           <RootStack.Screen name="AddModule" component={AddModuleScreen} />
           <RootStack.Screen name="AIChatHistory" component={AIChatHistoryScreen} />
           <RootStack.Screen name="StockDetail" component={StockDetailScreen} />
+          <RootStack.Screen name="ChatConversation" component={ChatConversationScreen} />
         </>
       )}
     </RootStack.Navigator>
