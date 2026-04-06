@@ -18,7 +18,7 @@ import { useTheme } from '@/context/ThemeContext';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
-import { useModules } from '@/context';
+import { useModules, useLanguage } from '@/context';
 import { GlobalStockChartModule } from '@/components/modules/GlobalStockChartModule';
 import { NewsModule } from '@/components/modules/NewsModule';
 import { SessionInfoModule } from '@/components/modules/SessionInfoModule';
@@ -64,6 +64,7 @@ export const DashboardScreen: React.FC = () => {
   const [showWorkspacePicker, setShowWorkspacePicker] = useState(false);
 
   const { colors } = useTheme();
+  const { strings } = useLanguage();
 
   const selectedWorkspaceName =
     workspaces.find((workspace) => workspace.id === currentWorkspaceId)?.name ?? 'Chọn workspace';
@@ -151,7 +152,7 @@ export const DashboardScreen: React.FC = () => {
             style={{ paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.borderFaint }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ color: colors.textPrimary, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>Dashboard</Text>
+              <Text style={{ color: colors.textPrimary, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>{strings.dashboard.title}</Text>
               <TouchableOpacity
                 onPress={() => {
                   setShowWorkspacePicker(true);
@@ -161,7 +162,7 @@ export const DashboardScreen: React.FC = () => {
                 style={{ backgroundColor: colors.bgSubtle }}
               >
                 <Text className="text-[12px] font-semibold mr-1" style={{ color: Primary[400] }}>
-                  {isWorkspaceLoading ? 'Đang tải...' : selectedWorkspaceName}
+                  {isWorkspaceLoading ? strings.common.loading : selectedWorkspaceName}
                 </Text>
                 <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
                   <Path d="M6 9l6 6 6-6" stroke={Primary[400]} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -173,7 +174,7 @@ export const DashboardScreen: React.FC = () => {
           {/* Add Module Button */}
           <View className="px-4 pt-4">
             <TouchableOpacity
-              onPress={() => navigation.navigate('AddModule')}
+              onPress={() => navigation.getParent()?.navigate('AddModule' as never)}
               className="overflow-hidden rounded-xl"
             >
               <LinearGradient
@@ -190,7 +191,7 @@ export const DashboardScreen: React.FC = () => {
                     strokeLinecap="round"
                   />
                 </Svg>
-                <Text className="text-[16px] font-bold text-white">Thêm Module</Text>
+                <Text className="text-[16px] font-bold text-white">{strings.dashboard.addModule}</Text>
               </LinearGradient>
             </TouchableOpacity>
           </View>
@@ -215,9 +216,9 @@ export const DashboardScreen: React.FC = () => {
                     <Rect x="14" y="14" width="7" height="7" rx="1.5" stroke={Neutral.gray400} strokeWidth="2" />
                   </Svg>
                 </View>
-                <Text className="text-[16px] font-semibold mb-2" style={{ color: colors.textSecondary }}>Chưa có module nào</Text>
+                <Text className="text-[16px] font-semibold mb-2" style={{ color: colors.textSecondary }}>{strings.dashboard.emptyTitle}</Text>
                 <Text className="text-[14px] text-center px-8" style={{ color: colors.textMuted }}>
-                  Bấm nút "Thêm Module" để bắt đầu thêm các công cụ phân tích
+                  {strings.dashboard.emptySubtitle}
                 </Text>
               </View>
             }

@@ -144,6 +144,7 @@ class MarketDataService {
 
         // Handle batch market data
         this.connection.on('ReceiveBatchMarketData', (dataArray: MarketSymbolDto[]) => {
+          if (!Array.isArray(dataArray)) return;
           dataArray.forEach((data) => this.handleMarketDataUpdate(data));
         });
 
@@ -361,6 +362,7 @@ class MarketDataService {
    * Handle incoming market data update
    */
   private handleMarketDataUpdate(data: MarketSymbolDto): void {
+    if (!data?.ticker) return;
     const upper = data.ticker.toUpperCase();
     this.latestData.set(upper, data);
     const callbacks = this.subscribers.get(upper);

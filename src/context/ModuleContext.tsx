@@ -262,8 +262,10 @@ export const ModuleProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       const workspaceModules = mapWorkspaceToModules(selectedWorkspace);
       setModules(workspaceModules);
       await saveModulesToStorage(workspaceModules);
-    } catch (error) {
-      console.error('[ModuleContext] Failed to hydrate workspace:', error);
+    } catch (error: any) {
+      if (!error?.message?.includes('401')) {
+        console.error('[ModuleContext] Failed to hydrate workspace:', error);
+      }
       const localModules = await loadModulesFromStorage();
       setModules(localModules);
       setWorkspaces([{ id: LOCAL_WORKSPACE_ID, name: LOCAL_WORKSPACE_NAME }]);

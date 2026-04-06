@@ -24,6 +24,7 @@ import * as chatService from '@/services/chatService';
 import type { DirectSessionListItem, ChatMessageSimpleDto } from '@/types/chat';
 import { Primary, Neutral } from '@/constants';
 import { useTheme } from '@/context/ThemeContext';
+import { useLanguage } from '@/context';
 
 type NavProp = StackNavigationProp<RootStackParamList>;
 
@@ -68,6 +69,7 @@ const DirectSessionRow = React.memo(({ item, onPress }: DirectRowProps) => {
   const initial = name.trim().charAt(0).toUpperCase();
   const timeStr = formatRelative(item.lastMessageAt ?? item.updatedAt);
   const { colors } = useTheme();
+  const { strings } = useLanguage();
 
   return (
     <TouchableOpacity
@@ -124,7 +126,7 @@ const DirectSessionRow = React.memo(({ item, onPress }: DirectRowProps) => {
           }}
           numberOfLines={1}
         >
-          {item.lastMessageContent ?? 'Bắt đầu trò chuyện'}
+          {item.lastMessageContent ?? strings.groupHub.newChatButton}
         </Text>
       </View>
 
@@ -151,6 +153,7 @@ interface NotifCardProps {
 const NotificationCard = React.memo(({ item, isRead, onPress }: NotifCardProps) => {
   const timeStr = formatRelative(item.createdAt);
   const { colors } = useTheme();
+  const { strings } = useLanguage();
   // First line as bold "title" (up to ~60 chars), rest as body
   const lines = item.content.split('\n').filter(l => l.trim().length > 0);
   const headline = lines[0] ?? '';
@@ -214,7 +217,7 @@ const NotificationCard = React.memo(({ item, isRead, onPress }: NotifCardProps) 
           letterSpacing: 0.5,
           marginBottom: 4,
         }}>
-          Thông báo hệ thống
+          {strings.groupHub.systemNotification}
         </Text>
 
         {/* Headline */}
@@ -274,6 +277,7 @@ interface NotifDetailProps {
 const NotificationDetailModal: React.FC<NotifDetailProps> = ({ msg, onClose }) => {
   if (!msg) return null;
   const { colors } = useTheme();
+  const { strings } = useLanguage();
   const timeStr = new Date(msg.createdAt).toLocaleString('vi-VN', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
@@ -315,7 +319,7 @@ const NotificationDetailModal: React.FC<NotifDetailProps> = ({ msg, onClose }) =
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: '700' }}>
-                Thông báo hệ thống
+                {strings.groupHub.systemNotification}
               </Text>
               <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 1 }}>
                 {timeStr}
@@ -349,6 +353,7 @@ const NotificationDetailModal: React.FC<NotifDetailProps> = ({ msg, onClose }) =
 
 const EmptyDirect: React.FC = () => {
   const { colors } = useTheme();
+  const { strings } = useLanguage();
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingBottom: 80 }}>
       <View style={{
@@ -359,9 +364,9 @@ const EmptyDirect: React.FC = () => {
           <Path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z" fill={Neutral.gray700} />
         </Svg>
       </View>
-      <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: '700', marginBottom: 8 }}>Chưa có tin nhắn</Text>
+      <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: '700', marginBottom: 8 }}>{strings.groupHub.emptyMessages}</Text>
       <Text style={{ color: colors.textMuted, fontSize: 13, textAlign: 'center', lineHeight: 20 }}>
-        Nhấn vào biểu tượng ✏️ phía trên{'\n'}để bắt đầu cuộc trò chuyện mới
+        {strings.groupHub.emptyMessagesSubtitle}
       </Text>
     </View>
   );
@@ -369,6 +374,7 @@ const EmptyDirect: React.FC = () => {
 
 const EmptyNotifications: React.FC = () => {
   const { colors } = useTheme();
+  const { strings } = useLanguage();
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingBottom: 80 }}>
       <View style={{
@@ -383,9 +389,9 @@ const EmptyNotifications: React.FC = () => {
           />
         </Svg>
       </View>
-      <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: '700', marginBottom: 8 }}>Không có thông báo</Text>
+      <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: '700', marginBottom: 8 }}>{strings.groupHub.emptyNotifications}</Text>
       <Text style={{ color: colors.textMuted, fontSize: 13, textAlign: 'center', lineHeight: 20 }}>
-        Thông báo từ hệ thống sẽ hiện ở đây
+        {strings.groupHub.emptyNotificationsSubtitle}
       </Text>
     </View>
   );
@@ -445,12 +451,12 @@ export const GroupHubScreen: React.FC = () => {
   );
 
   const handleDirectPress = useCallback((item: DirectSessionListItem) => {
-    navigation.navigate('ChatConversation', {
+    navigation.getParent()?.navigate('ChatConversation' as never, {
       sessionId: item.sessionId,
       sessionType: 2,
       title: item.otherParticipant.username,
       otherParticipant: item.otherParticipant,
-    });
+    } as never);
   }, [navigation]);
 
   const handleNotifPress = useCallback((msg: ChatMessageSimpleDto) => {
@@ -480,12 +486,12 @@ export const GroupHubScreen: React.FC = () => {
       if (session) {
         setModalVisible(false);
         setSearchInput('');
-        navigation.navigate('ChatConversation', {
+        navigation.getParent()?.navigate('ChatConversation' as never, {
           sessionId: session.sessionId,
           sessionType: 2,
           title: session.otherParticipant.username,
           otherParticipant: session.otherParticipant,
-        });
+        } as never);
       }
     } catch (e) {
       setSearchError(e instanceof Error ? e.message : 'Không tìm thấy người dùng');
@@ -526,9 +532,10 @@ export const GroupHubScreen: React.FC = () => {
     />
   );
 
-  const TABS = ['Tin nhắn', 'Thông báo'];
-
   const { colors } = useTheme();
+  const { strings } = useLanguage();
+
+  const TABS = [strings.groupHub.messages, strings.groupHub.notifications];
 
   return (
     <>
@@ -553,10 +560,10 @@ export const GroupHubScreen: React.FC = () => {
           }}>
             <View style={{ flex: 1 }}>
               <Text style={{ color: colors.textPrimary, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>
-                {activeTab === 0 ? 'Tin nhắn' : 'Thông báo'}
+                {activeTab === 0 ? strings.groupHub.messages : strings.groupHub.notifications}
               </Text>
               <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 1 }}>
-                {activeTab === 0 ? 'Kết nối & trò chuyện' : 'Cập nhật từ hệ thống'}
+                {activeTab === 0 ? strings.groupHub.messagesSubtitle : strings.groupHub.notificationsSubtitle}
               </Text>
             </View>
 
@@ -647,7 +654,7 @@ export const GroupHubScreen: React.FC = () => {
               onPress={() => loadAll()}
               style={{ backgroundColor: colors.bgElevated, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10 }}
             >
-              <Text style={{ color: Primary[400], fontWeight: '600' }}>Thử lại</Text>
+              <Text style={{ color: Primary[400], fontWeight: '600' }}>{strings.common.retry}</Text>
             </TouchableOpacity>
           </View>
         ) : activeTab === 0 ? (
@@ -705,7 +712,7 @@ export const GroupHubScreen: React.FC = () => {
 
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
                 <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 18, fontWeight: '700' }}>
-                  Tin nhắn mới
+                  {strings.groupHub.newChatTitle}
                 </Text>
                 <TouchableOpacity onPress={closeModal} style={{ padding: 6 }}>
                   <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
@@ -715,7 +722,7 @@ export const GroupHubScreen: React.FC = () => {
               </View>
 
               <Text style={{ color: colors.textMuted, fontSize: 13, marginBottom: 18, lineHeight: 19 }}>
-                Nhập email hoặc số điện thoại của người bạn muốn nhắn tin
+                {strings.groupHub.newChatDescription}
               </Text>
 
               <View style={{
@@ -728,7 +735,7 @@ export const GroupHubScreen: React.FC = () => {
                 <TextInput
                   value={searchInput}
                   onChangeText={text => { setSearchInput(text); setSearchError(null); }}
-                  placeholder="Email hoặc số điện thoại..."
+                  placeholder={strings.groupHub.newChatModalPlaceholder}
                   placeholderTextColor={colors.textPlaceholder}
                   style={{ color: colors.textPrimary, fontSize: 15 }}
                   autoCapitalize="none"

@@ -26,6 +26,7 @@ import * as chatService from '@/services/chatService';
 import type { LocalMessage, ChatSessionListItem } from '@/types/chat';
 import type { RootStackParamList } from '@/types';
 import { useTheme } from '@/context/ThemeContext';
+import { useLanguage } from '@/context';
 
 // ─── Typing Indicator ────────────────────────────────────────────────────────
 
@@ -129,15 +130,9 @@ const MessageBubble: React.FC<{ msg: LocalMessage }> = ({ msg }) => {
 
 // ─── Welcome Card ─────────────────────────────────────────────────────────────
 
-const SUGGESTED = [
-  'VNI hôm nay như thế nào?',
-  'Top cổ phiếu tăng mạnh nhất tuần?',
-  'Phân tích HPG giúp tôi',
-  'Nên đầu tư vào nhóm nào hiện tại?',
-];
-
 const WelcomeCard: React.FC<{ onSelect: (q: string) => void }> = ({ onSelect }) => {
   const { colors } = useTheme();
+  const { strings } = useLanguage();
   return (
     <View style={{ paddingHorizontal: 20, paddingTop: 32, alignItems: 'center' }}>
       <LinearGradient
@@ -149,12 +144,12 @@ const WelcomeCard: React.FC<{ onSelect: (q: string) => void }> = ({ onSelect }) 
           <Path d="M8 10h8M8 14h5" stroke="#a78bfa" strokeWidth="1.5" strokeLinecap="round" />
         </Svg>
       </LinearGradient>
-      <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginBottom: 6 }}>Xin chào!</Text>
+      <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginBottom: 6 }}>{strings.ai.welcomeTitle}</Text>
       <Text style={{ color: colors.textMuted, fontSize: 14, textAlign: 'center', lineHeight: 20, marginBottom: 28 }}>
-        Tôi là trợ lý AI phân tích chứng khoán. Hãy hỏi tôi bất cứ điều gì về thị trường!
+        {strings.ai.welcomeSubtitle}
       </Text>
       <View style={{ width: '100%', gap: 10 }}>
-        {SUGGESTED.map((q, i) => (
+        {strings.ai.suggestions.map((q, i) => (
           <TouchableOpacity
             key={i}
             onPress={() => onSelect(q)}
@@ -183,6 +178,8 @@ export const AIScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
+  const { colors } = useTheme();
+  const { strings } = useLanguage();
   const composerBottomOffset = 12 + insets.bottom;
   const bottomNavigationOffset = Math.max(
     tabBarHeight,
@@ -242,7 +239,7 @@ export const AIScreen: React.FC = () => {
         await hydrateSessions();
       } catch (e) {
         console.error('[AI Chat] init error:', e);
-        setErrorMessage(e instanceof Error ? e.message : 'Không thể tải AI Chat. Vui lòng thử lại.');
+        setErrorMessage(e instanceof Error ? e.message : strings.ai.cannotLoad);
       } finally {
         hasHydratedOnceRef.current = true;
         setIsLoading(false);
@@ -330,7 +327,7 @@ export const AIScreen: React.FC = () => {
         const sessionTitle = msg.length > 45 ? `${msg.slice(0, 45)}…` : msg;
         const createdSession = await chatService.createSession(sessionTitle);
         if (!createdSession) {
-          throw new Error('Không thể tạo hội thoại mới.');
+          throw new Error(strings.ai.cannotCreate);
         }
 
         const newSession: ChatSessionListItem = {
@@ -367,14 +364,14 @@ export const AIScreen: React.FC = () => {
       const fallbackAiMsg: LocalMessage = {
         id: Date.now() + 1,
         role: 'assistant',
-        content: 'Xin lỗi, tôi chưa thể trả lời lúc này. Vui lòng thử lại sau.',
+        content: strings.ai.cannotAnswer,
         createdAt: new Date().toISOString(),
       };
       setMessages(prev => {
         const without = prev.filter(m => m.id !== tempId);
         return [...without, fallbackAiMsg];
       });
-      setErrorMessage(e instanceof Error ? e.message : 'Không thể gửi tin nhắn.');
+      setErrorMessage(e instanceof Error ? e.message : strings.ai.cannotSend);
     } finally {
       setIsSending(false);
     }
@@ -385,10 +382,8 @@ export const AIScreen: React.FC = () => {
   ), []);
 
   const activeTitle = isPendingNew
-    ? 'Đoạn chat mới'
+    ? strings.ai.newChat
     : sessions.find((s) => s.id === sessionId)?.title || 'AI Assistant';
-
-  const { colors } = useTheme();
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgScreen }}>
@@ -404,7 +399,7 @@ export const AIScreen: React.FC = () => {
         }}>
         {/* Left: avatar + title */}
         <TouchableOpacity
-          onPress={() => navigation.navigate('AIChatHistory', { activeSessionId: sessionId ?? undefined })}
+          onPress={() => navigation.getParent()?.navigate('AIChatHistory' as never, { activeSessionId: sessionId ?? undefined } as never)}
           style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 12 }}
         >
           <LinearGradient
@@ -426,7 +421,7 @@ export const AIScreen: React.FC = () => {
               </Svg>
             </View>
             <Text style={{ color: colors.textMuted, fontSize: 11 }}>
-              {sessions.length > 0 ? `${sessions.length} hội thoại` : 'Trợ lý phân tích chứng khoán'}
+              {sessions.length > 0 ? strings.ai.sessionCount(sessions.length) : strings.ai.assistantSubtitle}
             </Text>
           </View>
         </TouchableOpacity>
@@ -463,7 +458,7 @@ export const AIScreen: React.FC = () => {
         }}>
           <Text style={{ color: '#fecaca', fontSize: 12, flex: 1 }}>{errorMessage}</Text>
           <TouchableOpacity onPress={handleRefreshSessions}>
-            <Text style={{ color: '#fca5a5', fontSize: 12, fontWeight: '700' }}>Thử lại</Text>
+            <Text style={{ color: '#fca5a5', fontSize: 12, fontWeight: '700' }}>{strings.common.retry}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -471,7 +466,7 @@ export const AIScreen: React.FC = () => {
       {isLoading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="large" color="#7c3aed" />
-          <Text style={{ color: colors.textMuted, marginTop: 12, fontSize: 14 }}>Đang tải...</Text>
+          <Text style={{ color: colors.textMuted, marginTop: 12, fontSize: 14 }}>{strings.common.loading}</Text>
         </View>
       ) : (
         <FlatList
@@ -515,7 +510,7 @@ export const AIScreen: React.FC = () => {
             <TextInput
               value={inputText}
               onChangeText={setInputText}
-              placeholder="Nhập prompt cho AI..."
+              placeholder={strings.ai.inputPlaceholder}
               placeholderTextColor={colors.textPlaceholder}
               style={{ color: colors.textPrimary, fontSize: 15, lineHeight: 22, padding: 0 }}
               multiline

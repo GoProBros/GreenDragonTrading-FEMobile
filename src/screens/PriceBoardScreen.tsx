@@ -23,7 +23,7 @@ import { Stock, Neutral, Primary } from '@/constants';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
-import { useWatchlist, useMarketDataActions } from '@/context';
+import { useWatchlist, useMarketDataActions, useLanguage } from '@/context';
 import { useTheme } from '@/context/ThemeContext';
 import { AddTickerModal } from '@/components/modals/AddTickerModal';
 import { fetchAllMarketIndices, fetchLiveIndices, type MarketIndexInfo } from '@/services/indexService';
@@ -58,8 +58,6 @@ const MOCK_STOCKS: StockData[] = [
   { id: '10', symbol: 'TCB', price: 45.20, change: 0.80, totalVolume: 9876500, changePercent: 1.80 },
   
 ];
-
-const TABS = ['Danh mục', 'Thị trường', 'Tổng quan', 'Tin tức', 'Biểu đồ', 'Phân tích'];
 
 type MarketFilter = 'HOSE' | 'VN30' | 'HNX' | 'HNX30' | 'UPCOM';
 
@@ -167,6 +165,15 @@ function areStringArraysEqual(a: string[], b: string[]): boolean {
 
 export const PriceBoardScreen: React.FC = () => {
   const { colors } = useTheme();
+  const { strings } = useLanguage();
+  const tabs = [
+    strings.priceBoard.tabWatchlist,
+    strings.priceBoard.tabMarket,
+    strings.priceBoard.tabOverview,
+    strings.priceBoard.tabNews,
+    strings.priceBoard.tabChart,
+    strings.priceBoard.tabAnalysis,
+  ];
   const navigation = useNavigation<StackNavigationProp<any>>();
   const { 
     watchlists,
@@ -580,7 +587,7 @@ export const PriceBoardScreen: React.FC = () => {
   };
 
   const handleMarketItemPress = useCallback((ticker: string) => {
-    navigation.navigate('StockDetail', { ticker });
+    navigation.getParent()?.navigate('StockDetail' as never, { ticker } as never);
   }, [navigation]);
 
   const renderMarketItem = useCallback(({ item: ticker }: { item: string }) => (
@@ -598,7 +605,7 @@ export const PriceBoardScreen: React.FC = () => {
       <TouchableOpacity
         className="flex-row items-center px-4 py-4 border-b"
       style={{ borderBottomColor: colors.borderFaint }}
-        onPress={() => navigation.navigate('StockDetail', { ticker: item.symbol })}
+        onPress={() => navigation.getParent()?.navigate('StockDetail' as never, { ticker: item.symbol } as never)}
         activeOpacity={0.7}
       >
         <Text className="flex-1 text-[15px] font-bold" style={{ color: changeColor }}>{item.symbol}</Text>
@@ -664,7 +671,7 @@ export const PriceBoardScreen: React.FC = () => {
                 onChangeText={setSearchQuery}
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => setSearchFocused(false)}
-                placeholder="Tìm mã chứng khoán..."
+                placeholder={strings.priceBoard.searchPlaceholder}
                 placeholderTextColor={colors.textPlaceholder}
                 className="flex-1 text-[15px]"
                 style={{ color: colors.textPrimary, fontSize: 15 }}
@@ -711,7 +718,7 @@ export const PriceBoardScreen: React.FC = () => {
                 */}
                 <TouchableOpacity 
                   className="w-10 h-10 items-center justify-center"
-                  onPress={() => navigation.navigate('UserProfile')}
+                  onPress={() => navigation.getParent()?.navigate('UserProfile' as never)}
                 >
                   <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
                     <Path
@@ -787,7 +794,7 @@ export const PriceBoardScreen: React.FC = () => {
           {/* Tabs */}
           <View className="pt-4 border-b" style={{ borderBottomColor: colors.borderFaint }}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {TABS.map((tab, index) => (
+              {tabs.map((tab, index) => (
                 <TouchableOpacity
                   key={index}
                   className="px-5 pb-3 relative"
@@ -854,7 +861,7 @@ export const PriceBoardScreen: React.FC = () => {
                 disabled={watchlists.length === 0}
               >
                 <Text className="flex-1 text-[15px] font-medium" style={{ color: colors.textPrimary }}>
-                  {selectedWatchlistId && watchlists.find(w => w.id === selectedWatchlistId)?.name || 'Chọn danh mục'}
+                  {selectedWatchlistId && watchlists.find(w => w.id === selectedWatchlistId)?.name || strings.priceBoard.selectWatchlist}
                 </Text>
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
                   <Path
@@ -879,7 +886,7 @@ export const PriceBoardScreen: React.FC = () => {
                     end={{ x: 1, y: 0 }}
                     className="px-6 py-3"
                   >
-                    <Text className="text-[15px] font-semibold text-white">Thêm mã</Text>
+                    <Text className="text-[15px] font-semibold text-white">{strings.priceBoard.addTicker}</Text>
                   </LinearGradient>
                 </TouchableOpacity>
               ) : (
@@ -893,7 +900,7 @@ export const PriceBoardScreen: React.FC = () => {
                     end={{ x: 1, y: 0 }}
                     className="px-6 py-3"
                   >
-                    <Text className="text-[15px] font-semibold text-white">Tạo mới</Text>
+                    <Text className="text-[15px] font-semibold text-white">{strings.priceBoard.createNew}</Text>
                   </LinearGradient>
                 </TouchableOpacity>
               )}
@@ -906,10 +913,10 @@ export const PriceBoardScreen: React.FC = () => {
             className="flex-row items-center px-4 py-3 border-b"
             style={{ backgroundColor: colors.bgSubtle, borderBottomColor: colors.borderFaint }}
           >
-            <Text className="flex-1 text-[13px] font-semibold" style={{ color: colors.textMuted }}>Mã CK</Text>
-            <Text className="flex-1 text-[13px] font-semibold text-right" style={{ color: colors.textMuted }}>Khớp</Text>
+            <Text className="flex-1 text-[13px] font-semibold" style={{ color: colors.textMuted }}>{strings.priceBoard.colTicker}</Text>
+            <Text className="flex-1 text-[13px] font-semibold text-right" style={{ color: colors.textMuted }}>{strings.priceBoard.colPrice}</Text>
             <Text className="flex-1 text-[13px] font-semibold text-center" style={{ color: colors.textMuted }}>+/-</Text>
-            <Text className="flex-[1.2] text-[13px] font-semibold text-right" style={{ color: colors.textMuted }}>Tổng KL</Text>
+            <Text className="flex-[1.2] text-[13px] font-semibold text-right" style={{ color: colors.textMuted }}>{strings.priceBoard.colVolume}</Text>
             {activeTab === 0 && <View className="w-[30px]" />}
           </View>
           )}
@@ -921,7 +928,7 @@ export const PriceBoardScreen: React.FC = () => {
               // First-fetch guard: show spinner until we know what data exists
               <View className="flex-1 items-center justify-center">
                 <ActivityIndicator size="large" color={Primary[400]} />
-                <Text className="mt-4" style={{ color: colors.textMuted }}>Đang tải...</Text>
+                <Text className="mt-4" style={{ color: colors.textMuted }}>{strings.common.loading}</Text>
               </View>
             ) : watchlistError && watchlists.length === 0 ? (
               // Error state — fetch failed and no cached data
@@ -961,8 +968,8 @@ export const PriceBoardScreen: React.FC = () => {
                     />
                   </Svg>
                 </View>
-                <Text className="text-xl font-bold mb-2" style={{ color: colors.textPrimary }}>Chưa có danh mục</Text>
-                <Text className="text-center mb-6" style={{ color: colors.textMuted }}>Tạo danh mục đầu tiên để theo dõi cổ phiếu yêu thích</Text>
+                <Text className="text-xl font-bold mb-2" style={{ color: colors.textPrimary }}>{strings.priceBoard.noWatchlist}</Text>
+                <Text className="text-center mb-6" style={{ color: colors.textMuted }}>{strings.priceBoard.noWatchlistSubtitle}</Text>
                 <TouchableOpacity 
                   className="overflow-hidden rounded-xl"
                   onPress={() => setShowCreateWatchlist(true)}
@@ -973,7 +980,7 @@ export const PriceBoardScreen: React.FC = () => {
                     end={{ x: 1, y: 0 }}
                     className="px-8 py-4"
                   >
-                    <Text className="text-[16px] font-semibold text-white">Tạo danh mục mới</Text>
+                    <Text className="text-[16px] font-semibold text-white">{strings.priceBoard.createWatchlist}</Text>
                   </LinearGradient>
                 </TouchableOpacity>
               </View>
@@ -1008,8 +1015,8 @@ export const PriceBoardScreen: React.FC = () => {
                     />
                   </Svg>
                 </View>
-                <Text className="text-lg font-semibold mb-2" style={{ color: colors.textPrimary }}>Danh mục trống</Text>
-                <Text className="text-center" style={{ color: colors.textMuted }}>Thêm mã cổ phiếu vào danh mục này</Text>
+                <Text className="text-lg font-semibold mb-2" style={{ color: colors.textPrimary }}>{strings.priceBoard.emptyWatchlist}</Text>
+                <Text className="text-center" style={{ color: colors.textMuted }}>{strings.priceBoard.emptyWatchlistSubtitle}</Text>
               </View>
             )
           ) : activeTab === 1 ? (
@@ -1017,7 +1024,7 @@ export const PriceBoardScreen: React.FC = () => {
             isMarketLoading ? (
               <View className="flex-1 items-center justify-center">
                 <ActivityIndicator size="large" color={Primary[400]} />
-                <Text className="mt-4" style={{ color: colors.textMuted }}>Đang tải...</Text>
+                <Text className="mt-4" style={{ color: colors.textMuted }}>{strings.common.loading}</Text>
               </View>
             ) : (
               <FlatList
@@ -1060,7 +1067,7 @@ export const PriceBoardScreen: React.FC = () => {
                   fill="rgba(156,163,175,0.35)"
                 />
               </Svg>
-              <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginBottom: 8 }}>Tin tức thị trường</Text>
+              <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginBottom: 8 }}>{strings.priceBoard.newsTitle}</Text>
               <Text style={{ color: colors.textMuted, fontSize: 14, textAlign: 'center' }}>Tính năng đang được phát triển, sắp ra mắt</Text>
             </View>
           ) : activeTab === 4 ? (
@@ -1083,7 +1090,7 @@ export const PriceBoardScreen: React.FC = () => {
                   fill="rgba(156,163,175,0.35)"
                 />
               </Svg>
-              <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginBottom: 8 }}>Phân tích cơ bản & kỹ thuật</Text>
+              <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginBottom: 8 }}>{strings.priceBoard.analysisTitle}</Text>
               <Text style={{ color: colors.textMuted, fontSize: 14, textAlign: 'center' }}>Tính năng đang được phát triển, sắp ra mắt</Text>
             </View>
           )}
@@ -1106,7 +1113,7 @@ export const PriceBoardScreen: React.FC = () => {
                 {/* Handle bar */}
                 <View className="w-12 h-1.5 rounded-full self-center mb-4" style={{ backgroundColor: colors.handleBar }} />
                 
-                <Text className="text-xl font-bold px-6 mb-3" style={{ color: colors.textPrimary }}>Chọn danh mục</Text>
+                <Text className="text-xl font-bold px-6 mb-3" style={{ color: colors.textPrimary }}>{strings.priceBoard.chooseWatchlist}</Text>
 
                 {/* Create new — always visible at the top */}
                 <TouchableOpacity
@@ -1130,7 +1137,7 @@ export const PriceBoardScreen: React.FC = () => {
                         strokeLinecap="round"
                       />
                     </Svg>
-                    <Text className="text-[15px] font-semibold text-white">Tạo danh mục mới</Text>
+                    <Text className="text-[15px] font-semibold text-white">{strings.priceBoard.createWatchlist}</Text>
                   </LinearGradient>
                 </TouchableOpacity>
 
@@ -1183,15 +1190,15 @@ export const PriceBoardScreen: React.FC = () => {
           >
             <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()} className="w-full">
               <View className="rounded-2xl p-6 border" style={{ backgroundColor: colors.bgCard, borderColor: colors.borderMedium }}>
-                <Text className="text-xl font-bold mb-6" style={{ color: colors.textPrimary }}>Tạo danh mục mới</Text>
+                <Text className="text-xl font-bold mb-6" style={{ color: colors.textPrimary }}>{strings.priceBoard.createWatchlist}</Text>
                 
                 <View className="mb-6">
-                  <Text className="text-[14px] mb-2" style={{ color: colors.textMuted }}>Tên danh mục</Text>
+                  <Text className="text-[14px] mb-2" style={{ color: colors.textMuted }}>{strings.priceBoard.watchlistNameLabel}</Text>
                   <View className="rounded-xl px-4 py-3 border" style={{ backgroundColor: colors.bgSubtle, borderColor: colors.borderSubtle }}>
                     <TextInput
                       value={newWatchlistName}
                       onChangeText={setNewWatchlistName}
-                      placeholder="VD: Danh mục cổ phiếu yêu thích"
+                      placeholder={strings.priceBoard.watchlistNamePlaceholder}
                       placeholderTextColor={colors.textPlaceholder}
                       className="text-[15px]"
                       style={{ color: colors.textPrimary }}
@@ -1275,7 +1282,7 @@ export const PriceBoardScreen: React.FC = () => {
 
                 {/* Title */}
                 <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: '700', textAlign: 'center', marginBottom: 8 }}>
-                  Không thể thực hiện
+                  {strings.priceBoard.cannotPerform}
                 </Text>
 
                 {/* Message */}
