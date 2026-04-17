@@ -17,10 +17,10 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
-import { Neutral, Primary } from '@/constants';
-import symbolService from '../../services/symbolService';
-import { SimpleSymbolDto } from '../../types/symbol';
-import { useDebounce } from '../../../hooks/useDebounce';
+import { Neutral, Primary, darkColors } from '@/constants';
+import symbolService from '@/services/symbolService';
+import { SimpleSymbolDto } from '@/types/symbol';
+import { useDebounce } from '@/hooks/useDebounce';
 
 interface AddTickerModalProps {
   visible: boolean;
@@ -135,7 +135,7 @@ export const AddTickerModal: React.FC<AddTickerModalProps> = ({
           ) : (
             <View className="overflow-hidden rounded-lg">
               <LinearGradient
-                colors={['#16a34a', '#14b8a6']}
+                colors={[Primary[600], '#14b8a6']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 className="px-4 py-2"
@@ -159,7 +159,7 @@ export const AddTickerModal: React.FC<AddTickerModalProps> = ({
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
         <View className="flex-1 bg-black/70">
           <TouchableWithoutFeedback>
-            <View className="flex-1 mt-20 bg-[#1a1a1a] rounded-t-3xl">
+            <View className="flex-1 mt-20 rounded-t-3xl" style={{ backgroundColor: darkColors.bgCardAlt }}>
               {/* Header */}
               <View className="px-6 pt-6 pb-4 border-b border-white/[0.05]">
                 <View className="flex-row items-center justify-between mb-4">
@@ -192,7 +192,7 @@ export const AddTickerModal: React.FC<AddTickerModalProps> = ({
                     placeholder="Tìm theo mã hoặc tên công ty..."
                     placeholderTextColor={Neutral.gray500}
                     className="flex-1 text-white text-[15px]"
-                    style={{ color: '#ffffff' }}
+                    style={{ color: Neutral.white }}
                     autoFocus
                     autoCapitalize="characters"
                   />

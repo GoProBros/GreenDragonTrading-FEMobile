@@ -4,8 +4,7 @@
  * Endpoint: GET /api/heatmap?exchange=HSX&sector=...
  */
 
-// Note: heatmap endpoint is NOT under /api/v1 prefix
-const HEATMAP_API_URL = 'https://chung-khoan-api.techleaf.pro/api/heatmap';
+const HEATMAP_API_URL = 'https://chung-khoan-api.techleaf.pro/api/v1/heatmap';
 
 export type HeatmapColorType =
   | 'ceiling'      // >= +6.5%  purple

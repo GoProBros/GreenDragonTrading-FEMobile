@@ -1,5 +1,5 @@
 /**
- * KafiStock Design System - Shadows
+ * KF Stock Design System - Shadows
  * Shadow definitions cho elevation effects
  */
 

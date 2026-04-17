@@ -12,7 +12,7 @@ import type {
   DirectChatSession,
   DirectMessage,
   SessionDetailFull,
-} from '../types/chat';
+} from '@/types/chat';
 
 const AI_SESSION_TYPE_VALUES = [1, '1', 'AI', 'Ai', 'ai'];
 const PREFERRED_AI_SESSION_KEY = 'preferred_ai_session_id';

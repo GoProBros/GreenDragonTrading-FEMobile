@@ -1,5 +1,5 @@
 /**
- * KafiStock Design System - Central Export
+ * KF Stock Design System - Central Export
  * Export tất cả design constants
  */
 
@@ -49,6 +49,6 @@ export { darkColors, lightColors } from './appTheme';
 export type { AppColors } from './appTheme';
 
 // App constants
-export const APP_NAME = 'KafiStock';
+export const APP_NAME = 'KF Stock';
 export const API_TIMEOUT = 10000;
 

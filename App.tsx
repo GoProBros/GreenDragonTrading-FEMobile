@@ -1,14 +1,26 @@
-import React from 'react';
-import { StatusBar } from 'expo-status-bar';
+import React, { useEffect } from 'react';
+import { StatusBar, ScrollView } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { ThemeProvider, LanguageProvider, ModuleProvider, WatchlistProvider, MarketDataProvider } from './src/context';
+import { ThemeProvider, LanguageProvider, ModuleProvider, WatchlistProvider, MarketDataProvider, NotificationProvider } from './src/context';
 import { AuthProvider } from './src/context/AuthContext';
 import { RootNavigator } from './src/navigation';
+import { setupPushNotifications } from './src/services/pushNotificationService';
 import 'react-native-gesture-handler';
 import './global.css';
 
+// Disable Android overscroll glow effect globally
+if (ScrollView.defaultProps) {
+  ScrollView.defaultProps.overScrollMode = 'never';
+} else {
+  (ScrollView as any).defaultProps = { overScrollMode: 'never' };
+}
+
 export default function App() {
+  useEffect(() => {
+    void setupPushNotifications();
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
@@ -18,8 +30,10 @@ export default function App() {
             <MarketDataProvider>
               <WatchlistProvider>
                 <ModuleProvider>
-                  <RootNavigator />
-                  <StatusBar style="auto" />
+                  <NotificationProvider>
+                    <RootNavigator />
+                    <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" translucent={false} />
+                  </NotificationProvider>
                 </ModuleProvider>
               </WatchlistProvider>
             </MarketDataProvider>

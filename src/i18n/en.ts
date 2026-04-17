@@ -98,7 +98,7 @@ export const en: Translations = {
     sessionCount: (n: number) => `${n} conversation${n !== 1 ? 's' : ''}`,
     thinking: 'Thinking...',
     inputPlaceholder: 'Type a message...',
-    welcomeTitle: 'Hi! I\'m Kafi AI',
+    welcomeTitle: 'Hi! I\'m KF AI',
     welcomeSubtitle: 'Ask me anything about the Vietnamese stock market',
     suggestions: [
       'Analyze VCB stock today',
@@ -178,5 +178,13 @@ export const en: Translations = {
     message: 'Are you sure you want to log out?',
     confirm: 'Log Out',
     cancel: 'Cancel',
+  },
+
+  // ─── Legal ────────────────────────────────────────────────────────
+  legal: {
+    sectionTitle: 'Legal & Policies',
+    privacy: 'Privacy Policy',
+    terms: 'Terms of Service',
+    security: 'Security Policy',
   },
 };

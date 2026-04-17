@@ -13,7 +13,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Primary, Neutral, Stock } from '@/constants';
+import { Primary, Neutral, Stock, darkColors } from '@/constants';
 import Svg, { Path } from 'react-native-svg';
 import { SessionInfoModule } from '@/components/modules/SessionInfoModule';
 import { HeatmapModule } from '@/components/modules/HeatmapModule';
@@ -25,6 +25,7 @@ import marketDataService from '@/services/marketDataService';
 import type { LiveIndexData } from '@/types/marketData';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
+import { useHeaderInsets } from '@/hooks/useHeaderInsets';
 
 const HOME_TABS = ['Tổng quan', 'Tin tức', 'Biểu đồ', 'Phân tích'] as const;
 type HomeTab = typeof HOME_TABS[number];
@@ -68,12 +69,17 @@ const MarketIndicesStrip: React.FC = () => {
     }
   }, []);
 
+  // Effect 1: load initial data once on mount
   useEffect(() => {
     mountedRef.current = true;
     load();
+    return () => { mountedRef.current = false; };
+  }, [load]);
 
+  // Effect 2: subscribe to realtime updates only when indexList is available
+  useEffect(() => {
     if (indexList.length === 0) return;
-    const codes = indexList.map(i => i.code);
+    const codes = indexList.map(i => normalizeIndexCode(i.code)).filter(Boolean);
     marketDataService.subscribeToIndices(codes).catch(() => {});
     const unsub = marketDataService.onIndexDataReceived((update: LiveIndexData) => {
       const code = normalizeIndexCode(update.code);
@@ -88,9 +94,7 @@ const MarketIndicesStrip: React.FC = () => {
       marketDataService.unsubscribeFromIndices(codes).catch(() => {});
       unsub();
     };
-  }, [load, indexList.length]);
-
-  useEffect(() => () => { mountedRef.current = false; }, []);
+  }, [indexList]);
 
   if (isLoading) {
     return (
@@ -110,7 +114,7 @@ const MarketIndicesStrip: React.FC = () => {
         const item = indexData.get(code);
         const isUp = (item?.change ?? 0) > 0;
         const isDown = (item?.change ?? 0) < 0;
-        const priceColor = isUp ? Stock.increase : isDown ? Stock.decrease : '#ffffff';
+        const priceColor = isUp ? Stock.increase : isDown ? Stock.decrease : Neutral.white;
         const changeColor = isUp ? Stock.increase : isDown ? Stock.decrease : Neutral.gray400;
         const priceText = item
           ? item.indexValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -132,10 +136,10 @@ const MarketIndicesStrip: React.FC = () => {
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 5 }}>
-              <Text style={{ fontSize: 12, color: '#ffffff', fontWeight: '700', marginRight: 5 }} numberOfLines={1}>
+              <Text style={{ fontSize: 12, color: Neutral.white, fontWeight: '700', marginRight: 5 }} numberOfLines={1}>
                 {displayName}
               </Text>
-              <Text style={{ fontSize: 10, color: '#ffffff', flexShrink: 1 }} numberOfLines={1}>{valText}</Text>
+              <Text style={{ fontSize: 10, color: Neutral.white, flexShrink: 1 }} numberOfLines={1}>{valText}</Text>
             </View>
             <Text style={{ fontSize: 14, fontWeight: '700', color: priceColor, letterSpacing: -0.2, marginBottom: 4 }}>
               {priceText}
@@ -161,7 +165,7 @@ const ComingSoonTab: React.FC<{ label: string }> = ({ label }) => (
         />
       </Svg>
     </View>
-    <Text style={{ color: '#ffffff', fontSize: 17, fontWeight: '700', marginBottom: 6 }}>{label}</Text>
+    <Text style={{ color: Neutral.white, fontSize: 17, fontWeight: '700', marginBottom: 6 }}>{label}</Text>
     <Text style={{ color: Neutral.gray400, fontSize: 14, textAlign: 'center', paddingHorizontal: 32 }}>
       Tính năng đang được phát triển và sẽ ra mắt sớm
     </Text>
@@ -173,19 +177,21 @@ export const HomeScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<any>>();
   const [activeTab, setActiveTab] = useState<HomeTab>('Tổng quan');
 
-  const handleNewsPress = useCallback((newsItem: any) => {
-    navigation.navigate('NewsDetail', { newsItem });
+  const headerTop = useHeaderInsets();
+
+  const handleNewsPress = useCallback((article: { id: number }) => {
+    navigation.navigate('NewsDetail', { newsId: article.id });
   }, [navigation]);
 
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" translucent={false} />
-      <View style={{ flex: 1, backgroundColor: '#0d0d0d' }}>
-        <LinearGradient colors={['#0d0d0d', '#1a1a1a']} style={{ flex: 1 }}>
+      <StatusBar barStyle="light-content" backgroundColor={darkColors.bgScreen} translucent={false} />
+      <View style={{ flex: 1, backgroundColor: darkColors.bgScreen }}>
+        <LinearGradient colors={[darkColors.bgScreen, darkColors.bgCardAlt]} style={{ flex: 1 }}>
 
           {/* Header */}
-          <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4 }}>
-            <Text style={{ color: '#ffffff', fontSize: 22, fontWeight: '800', letterSpacing: -0.5 }}>
+          <View style={{ paddingHorizontal: 16, paddingTop: headerTop, paddingBottom: 4 }}>
+            <Text style={{ color: Neutral.white, fontSize: 22, fontWeight: '800', letterSpacing: -0.5 }}>
               Trang chủ
             </Text>
           </View>
@@ -207,13 +213,13 @@ export const HomeScreen: React.FC = () => {
                     <Text style={{
                       fontSize: 15,
                       fontWeight: isActive ? '700' : '400',
-                      color: isActive ? '#ffffff' : Neutral.gray400,
+                      color: isActive ? Neutral.white : Neutral.gray400,
                     }}>
                       {tab}
                     </Text>
                     {isActive && (
                       <LinearGradient
-                        colors={['#16a34a', '#14b8a6']}
+                        colors={[Primary[600], '#14b8a6']}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 0 }}
                         style={{ position: 'absolute', bottom: -1, left: 0, right: 0, height: 3, borderTopLeftRadius: 2, borderTopRightRadius: 2 }}

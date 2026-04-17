@@ -1,33 +1,95 @@
 /**
  * StockDetailScreen - Màn hình chi tiết mã chứng khoán
- * Gam màu xanh thương hiệu KafiStock
+ * Gam màu xanh thương hiệu KF Stock
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
   StatusBar,
-  SafeAreaView,
   ScrollView,
   TouchableOpacity,
+  FlatList,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stock, Neutral, Primary } from '@/constants';
 import Svg, { Path } from 'react-native-svg';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { useMarketData } from '@/context';
+import { VNStockChartModule } from '@/components/modules/VNStockChartModule';
+import marketDataService from '@/services/marketDataService';
+import type { RecentTradeDto } from '@/types/marketData';
+import { useHeaderInsets } from '@/hooks/useHeaderInsets';
 
-const TABS = ['Bước giá', 'Lịch sử khớp lệnh', 'Chỉ số cơ bản', 'Góc nhìn kỹ thuật'];
+const TABS = ['Bước giá', 'Lịch sử khớp lệnh', 'Biểu đồ', 'Chỉ số cơ bản', 'Góc nhìn kỹ thuật'];
+const CHART_TAB_INDEX = 2;
 
 export const StockDetailScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<any>>();
   const route = useRoute();
   const { ticker } = (route.params as { ticker: string }) || { ticker: 'VIC' };
   const { getSymbolData, subscribeToSymbols } = useMarketData();
+  const scrollViewRef = useRef<ScrollView>(null);
+  const headerTop = useHeaderInsets();
 
   const [activeTab, setActiveTab] = useState(0);
+  const [recentTrades, setRecentTrades] = useState<RecentTradeDto[]>([]);
+  const tradeSubscribedRef = useRef(false);
+
+  // Subscribe to real-time trade updates when on Lịch sử tab
+  useEffect(() => {
+    if (activeTab !== 1) return;
+    let cancelled = false;
+
+    marketDataService.subscribeToTradeUpdates(ticker).catch(() => {});
+    tradeSubscribedRef.current = true;
+
+    const unsubBatch = marketDataService.onRecentTradesReceived((trades) => {
+      if (!cancelled) setRecentTrades(trades);
+    });
+    const unsubSingle = marketDataService.onTradeDataReceived((trade) => {
+      if (!cancelled && trade.ticker?.toUpperCase() === ticker.toUpperCase()) {
+        setRecentTrades((prev) => [trade, ...prev].slice(0, 50));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubBatch();
+      unsubSingle();
+      marketDataService.unsubscribeFromTradeUpdates(ticker).catch(() => {});
+      tradeSubscribedRef.current = false;
+      setRecentTrades([]);
+    };
+  }, [activeTab, ticker]);
+
+  const getSideLabel = (side: string) => {
+    if (!side) return { label: 'KN', color: Stock.reference };
+    const s = side.toUpperCase();
+    if (s.startsWith('B')) return { label: 'Mua', color: Stock.increase };
+    if (s.startsWith('S') || s.startsWith('M')) return { label: 'Bán', color: Stock.decrease };
+    return { label: 'KN', color: Stock.reference };
+  };
+
+  const renderTradeRow = useCallback(({ item, index }: { item: RecentTradeDto; index: number }) => {
+    const { label, color } = getSideLabel(item.side);
+    const timeStr = item.time ? item.time.slice(0, 8) : '--';
+    return (
+      <View style={{
+        flexDirection: 'row', alignItems: 'center',
+        paddingVertical: 11, paddingHorizontal: 8,
+        borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)',
+      }}>
+        <Text style={{ flex: 1.2, fontSize: 13, color: Neutral.gray400 }}>{timeStr}</Text>
+        <Text style={{ flex: 1, fontSize: 14, fontWeight: '700', color, textAlign: 'center' }}>{formatPrice(item.price)}</Text>
+        <Text style={{ flex: 1, fontSize: 13, color: Neutral.white, textAlign: 'right' }}>{formatVolume(item.volume)}</Text>
+        <Text style={{ width: 44, fontSize: 13, fontWeight: '600', color, textAlign: 'right' }}>{label}</Text>
+      </View>
+    );
+  }, [referencePrice]);
 
   useEffect(() => {
     if (ticker) subscribeToSymbols([ticker]);
@@ -52,9 +114,17 @@ export const StockDetailScreen: React.FC = () => {
 
   const formatPrice = (val: number) => val > 0 ? (val / 1000).toFixed(2) : '-';
   const formatVolume = (vol: number) => {
-    if (vol >= 1_000_000) return `${(vol / 1_000_000).toFixed(2)}M`;
-    if (vol >= 1_000) return `${(vol / 1_000).toFixed(2)}K`;
+    if (vol >= 1_000_000) return `${(vol / 1_000_000).toFixed(2)}Tr`;
+    if (vol >= 1_000) return `${(vol / 1_000).toFixed(0)}N`;
     return vol > 0 ? vol.toString() : '-';
+  };
+
+  /** Format Tổng GT (value in VND) → displayed in Tỷ / Tr */
+  const formatValue = (val: number) => {
+    if (val <= 0) return '-';
+    if (val >= 1_000_000_000) return `${(val / 1_000_000_000).toFixed(2)} Tỷ`;
+    if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(0)} Tr`;
+    return val.toString();
   };
 
   const orderBook = [
@@ -65,10 +135,10 @@ export const StockDetailScreen: React.FC = () => {
 
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0a0f1a" translucent={false} />
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#0a0f1a' }}>
+      <StatusBar barStyle="light-content" backgroundColor="#000000" translucent={false} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#000000' }}>
         <LinearGradient
-          colors={['#0a0f1a', '#0d1520', '#0a1628']}
+          colors={['#000000', '#0d0d0d', '#111111']}
           style={{ flex: 1 }}
         >
           {/* ─── Header ─── */}
@@ -76,21 +146,21 @@ export const StockDetailScreen: React.FC = () => {
             flexDirection: 'row',
             alignItems: 'center',
             paddingHorizontal: 16,
-            paddingTop: 14,
+            paddingTop: headerTop,
             paddingBottom: 12,
             borderBottomWidth: 1,
-            borderBottomColor: 'rgba(74,222,128,0.1)',
+            borderBottomColor: 'rgba(255,255,255,0.08)',
           }}>
             <TouchableOpacity
               onPress={() => navigation.goBack()}
               style={{
                 width: 36, height: 36,
                 borderRadius: 10,
-                backgroundColor: 'rgba(74,222,128,0.1)',
+                backgroundColor: 'rgba(255,255,255,0.08)',
                 alignItems: 'center', justifyContent: 'center',
                 marginRight: 12,
                 borderWidth: 1,
-                borderColor: 'rgba(74,222,128,0.2)',
+                borderColor: 'rgba(255,255,255,0.12)',
               }}
             >
               <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
@@ -100,16 +170,16 @@ export const StockDetailScreen: React.FC = () => {
 
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={{ color: '#ffffff', fontSize: 20, fontWeight: 'bold', marginRight: 8 }}>
+                <Text style={{ color: Neutral.white, fontSize: 20, fontWeight: 'bold', marginRight: 8 }}>
                   {ticker}
                 </Text>
                 <View style={{
-                  backgroundColor: 'rgba(74,222,128,0.12)',
+                  backgroundColor: 'rgba(255,255,255,0.1)',
                   borderRadius: 6,
                   paddingHorizontal: 8,
                   paddingVertical: 2,
                   borderWidth: 1,
-                  borderColor: 'rgba(74,222,128,0.25)',
+                  borderColor: 'rgba(255,255,255,0.15)',
                 }}>
                   <Text style={{ color: Primary[400], fontSize: 12, fontWeight: '600' }}>HOSE</Text>
                 </View>
@@ -118,42 +188,38 @@ export const StockDetailScreen: React.FC = () => {
 
             {/* Action icons */}
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <TouchableOpacity style={{
-                width: 36, height: 36, borderRadius: 10,
-                backgroundColor: 'rgba(74,222,128,0.08)',
-                alignItems: 'center', justifyContent: 'center',
-                borderWidth: 1, borderColor: 'rgba(74,222,128,0.12)',
-              }}>
+              <TouchableOpacity
+                onPress={() => {
+                  setActiveTab(CHART_TAB_INDEX);
+                  scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+                }}
+                style={{
+                  width: 36, height: 36, borderRadius: 10,
+                  backgroundColor: activeTab === CHART_TAB_INDEX ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.08)',
+                  alignItems: 'center', justifyContent: 'center',
+                  borderWidth: 1,
+                  borderColor: activeTab === CHART_TAB_INDEX ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.12)',
+                }}
+              >
                 <Svg width={17} height={17} viewBox="0 0 24 24" fill="none">
                   <Path d="M3 3v18h18" stroke={Primary[400]} strokeWidth="2" strokeLinecap="round" />
                   <Path d="M7 14l4-4 4 4 5-5" stroke={Primary[400]} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                 </Svg>
               </TouchableOpacity>
-              <TouchableOpacity style={{
-                width: 36, height: 36, borderRadius: 10,
-                backgroundColor: 'rgba(74,222,128,0.08)',
-                alignItems: 'center', justifyContent: 'center',
-                borderWidth: 1, borderColor: 'rgba(74,222,128,0.12)',
-              }}>
-                <Svg width={17} height={17} viewBox="0 0 24 24" fill="none">
-                  <Path d="M18 8A6 6 0 1 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" stroke={Primary[400]} strokeWidth="1.8" strokeLinecap="round" />
-                  <Path d="M13.73 21a2 2 0 0 1-3.46 0" stroke={Primary[400]} strokeWidth="1.8" strokeLinecap="round" />
-                </Svg>
-              </TouchableOpacity>
             </View>
           </View>
 
-          <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+          <ScrollView ref={scrollViewRef} style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
 
             {/* ─── Price Hero Card ─── */}
             <View style={{ margin: 16 }}>
-              <LinearGradient
-                colors={['rgba(74,222,128,0.09)', 'rgba(74,222,128,0.03)', 'transparent']}
+              <View
                 style={{
                   borderRadius: 16,
                   padding: 18,
                   borderWidth: 1,
-                  borderColor: 'rgba(74,222,128,0.15)',
+                  borderColor: 'rgba(255,255,255,0.08)',
+                  backgroundColor: '#1a1a1a',
                 }}
               >
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 18 }}>
@@ -195,12 +261,12 @@ export const StockDetailScreen: React.FC = () => {
 
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={{ color: Neutral.gray500, fontSize: 12, marginBottom: 4 }}>Tổng KL</Text>
-                    <Text style={{ color: '#ffffff', fontSize: 15, fontWeight: '600' }}>
+                    <Text style={{ color: Neutral.white, fontSize: 15, fontWeight: '600' }}>
                       {formatVolume(data?.totalVol ?? 0)}
                     </Text>
                     <Text style={{ color: Neutral.gray500, fontSize: 12, marginTop: 10, marginBottom: 4 }}>Tổng GT</Text>
                     <Text style={{ color: Neutral.gray300, fontSize: 13 }}>
-                      {formatVolume(data?.totalVal ?? 0)}
+                      {formatValue(data?.totalVal ?? 0)}
                     </Text>
                   </View>
                 </View>
@@ -242,7 +308,7 @@ export const StockDetailScreen: React.FC = () => {
                     </View>
                   ))}
                 </View>
-              </LinearGradient>
+              </View>
             </View>
 
             {/* ─── Foreign Trade Card ─── */}
@@ -261,7 +327,7 @@ export const StockDetailScreen: React.FC = () => {
                 ].map((item, idx) => (
                   <View key={idx} style={{ flex: 1, alignItems: idx >= 2 ? 'flex-end' : 'flex-start' }}>
                     <Text style={{ color: Neutral.gray500, fontSize: 12, marginBottom: 4 }}>{item.label}</Text>
-                    <Text style={{ color: item.color ?? '#ffffff', fontSize: 14, fontWeight: '500' }}>
+                    <Text style={{ color: item.color ?? Neutral.white, fontSize: 14, fontWeight: '500' }}>
                       {item.value}
                     </Text>
                   </View>
@@ -272,7 +338,7 @@ export const StockDetailScreen: React.FC = () => {
             {/* ─── Tabs ─── */}
             <View style={{
               borderBottomWidth: 1,
-              borderBottomColor: 'rgba(74,222,128,0.1)',
+              borderBottomColor: 'rgba(255,255,255,0.08)',
               marginBottom: 4,
             }}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12 }}>
@@ -301,13 +367,21 @@ export const StockDetailScreen: React.FC = () => {
               </ScrollView>
             </View>
 
-            {/* ─── Order Book ─── */}
+            {/* ─── Chart Tab ─── */}
+            {activeTab === CHART_TAB_INDEX && (
+              <View style={{ marginTop: 8 }}>
+                <VNStockChartModule initialTicker={ticker} />
+              </View>
+            )}
+
+            {/* ─── Order Book (Bước giá) ─── */}
+            {activeTab === 0 && (
             <View style={{ marginHorizontal: 16, marginTop: 8 }}>
               {/* Header */}
               <View style={{
                 flexDirection: 'row',
                 paddingVertical: 10, paddingHorizontal: 8,
-                backgroundColor: 'rgba(74,222,128,0.05)',
+                backgroundColor: 'rgba(255,255,255,0.05)',
                 borderRadius: 8, marginBottom: 2,
               }}>
                 <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: Neutral.gray400, textAlign: 'right' }}>KL mua</Text>
@@ -323,7 +397,7 @@ export const StockDetailScreen: React.FC = () => {
                   paddingVertical: 14, paddingHorizontal: 8,
                   borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)',
                 }}>
-                  <Text style={{ flex: 1, fontSize: 14, color: '#ffffff', textAlign: 'right' }}>
+                  <Text style={{ flex: 1, fontSize: 14, color: Neutral.white, textAlign: 'right' }}>
                     {order.bidVol > 0 ? formatVolume(order.bidVol) : '-'}
                   </Text>
                   <Text style={{ flex: 1, fontSize: 14, fontWeight: '700', color: Stock.bidText, textAlign: 'center' }}>
@@ -332,7 +406,7 @@ export const StockDetailScreen: React.FC = () => {
                   <Text style={{ flex: 1, fontSize: 14, fontWeight: '700', color: Stock.askText, textAlign: 'center' }}>
                     {order.askPrice > 0 ? formatPrice(order.askPrice) : '-'}
                   </Text>
-                  <Text style={{ flex: 1, fontSize: 14, color: '#ffffff' }}>
+                  <Text style={{ flex: 1, fontSize: 14, color: Neutral.white }}>
                     {order.askVol > 0 ? formatVolume(order.askVol) : '-'}
                   </Text>
                 </View>
@@ -352,6 +426,53 @@ export const StockDetailScreen: React.FC = () => {
                 </View>
               ))}
             </View>
+            )}
+
+            {/* ─── Lịch sử khớp lệnh (Trade History) ─── */}
+            {activeTab === 1 && (
+              <View style={{ marginHorizontal: 16, marginTop: 8 }}>
+                {/* Header */}
+                <View style={{
+                  flexDirection: 'row',
+                  paddingVertical: 10, paddingHorizontal: 8,
+                backgroundColor: 'rgba(255,255,255,0.05)',
+                  borderRadius: 8, marginBottom: 2,
+                }}>
+                  <Text style={{ flex: 1.2, fontSize: 12, fontWeight: '600', color: Neutral.gray400 }}>Thời gian</Text>
+                  <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: Neutral.gray400, textAlign: 'center' }}>Giá</Text>
+                  <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: Neutral.gray400, textAlign: 'right' }}>KL</Text>
+                  <Text style={{ width: 44, fontSize: 12, fontWeight: '600', color: Neutral.gray400, textAlign: 'right' }}>Bên</Text>
+                </View>
+
+                {recentTrades.length === 0 ? (
+                  <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+                    <Text style={{ color: Neutral.gray500, fontSize: 14 }}>Đang chờ dữ liệu khớp lệnh...</Text>
+                  </View>
+                ) : (
+                  <FlatList
+                    data={recentTrades}
+                    renderItem={renderTradeRow}
+                    keyExtractor={(_, i) => String(i)}
+                    scrollEnabled={false}
+                    initialNumToRender={20}
+                  />
+                )}
+              </View>
+            )}
+
+            {/* ─── Chỉ số cơ bản / Góc nhìn kỹ thuật ─── */}
+            {(activeTab === 3 || activeTab === 4) && (
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 60 }}>
+                <Svg width={56} height={56} viewBox="0 0 24 24" fill="none" style={{ marginBottom: 14 }}>
+                  <Path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
+                    fill="rgba(156,163,175,0.3)" />
+                </Svg>
+                <Text style={{ color: Neutral.gray300, fontSize: 16, fontWeight: '700', marginBottom: 6 }}>
+                  {activeTab === 3 ? 'Chỉ số cơ bản' : 'Góc nhìn kỹ thuật'}
+                </Text>
+                <Text style={{ color: Neutral.gray500, fontSize: 13 }}>Tính năng đang được phát triển</Text>
+              </View>
+            )}
 
             <View style={{ height: 80 }} />
           </ScrollView>

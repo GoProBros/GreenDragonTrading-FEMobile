@@ -1,5 +1,5 @@
 /**
- * KafiStock Design System - Border Radius
+ * KF Stock Design System - Border Radius
  * Giá trị border radius cho components
  */
 

@@ -1,5 +1,5 @@
 /**
- * KafiStock Design System - Component Specs
+ * KF Stock Design System - Component Specs
  * Kích thước và specs cho components
  */
 

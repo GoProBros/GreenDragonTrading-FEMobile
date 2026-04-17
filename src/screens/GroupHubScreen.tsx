@@ -2,12 +2,13 @@
  * GroupHubScreen — Trung tâm chat: Tin nhắn trực tiếp & Thông báo hệ thống
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   View,
   Text,
   StatusBar,
   FlatList,
+  ScrollView,
   TouchableOpacity,
   RefreshControl,
   Modal,
@@ -18,20 +19,24 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHeaderInsets } from '@/hooks/useHeaderInsets';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import type { RootStackParamList } from '@/types';
 import * as chatService from '@/services/chatService';
 import type { DirectSessionListItem, ChatMessageSimpleDto } from '@/types/chat';
-import { Primary, Neutral } from '@/constants';
+import { Primary, Neutral, Accent, Semantic, Stock } from '@/constants';
 import { useTheme } from '@/context/ThemeContext';
-import { useLanguage } from '@/context';
+import { useLanguage, useNotifications } from '@/context';
+import { sendLocalNotification } from '@/services/pushNotificationService';
+import notificationHubService from '@/services/notificationHubService';
 
 type NavProp = StackNavigationProp<RootStackParamList>;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const AVATAR_GRADIENT_PAIRS: [string, string][] = [
-  ['#7c3aed', '#a855f7'],
+  [Stock.floor, '#14b8a6'],
   ['#db2777', '#ec4899'],
   ['#dc2626', '#f87171'],
   ['#d97706', '#fbbf24'],
@@ -99,7 +104,7 @@ const DirectSessionRow = React.memo(({ item, onPress }: DirectRowProps) => {
           <View style={{
             position: 'absolute', top: 0, right: 0,
             width: 14, height: 14, borderRadius: 7,
-            backgroundColor: '#7c3aed',
+            backgroundColor: Stock.floor,
             borderWidth: 2, borderColor: colors.bgScreen,
           }} />
         )}
@@ -132,7 +137,7 @@ const DirectSessionRow = React.memo(({ item, onPress }: DirectRowProps) => {
 
       {/* Time */}
       <Text style={{
-        color: item.hasUnread ? '#a78bfa' : colors.textDisabled,
+        color: item.hasUnread ? Stock.floor : colors.textDisabled,
         fontSize: 12,
         fontWeight: item.hasUnread ? '700' : '400',
       }}>
@@ -170,14 +175,14 @@ const NotificationCard = React.memo(({ item, isRead, onPress }: NotifCardProps) 
         paddingVertical: 14,
         borderBottomWidth: 1,
         borderBottomColor: colors.borderFaint,
-        backgroundColor: isRead ? 'transparent' : 'rgba(168,85,247,0.05)',
+        backgroundColor: isRead ? 'transparent' : 'rgba(6,182,212,0.05)',
       }}
     >
       {/* Bell icon container */}
       <View style={{
         width: 48, height: 48, borderRadius: 24,
         borderWidth: 1,
-        borderColor: isRead ? 'rgba(168,85,247,0.15)' : 'rgba(168,85,247,0.5)',
+        borderColor: isRead ? 'rgba(6,182,212,0.15)' : 'rgba(6,182,212,0.5)',
         overflow: 'hidden',
         marginRight: 14, flexShrink: 0,
       }}>
@@ -186,20 +191,20 @@ const NotificationCard = React.memo(({ item, isRead, onPress }: NotifCardProps) 
             <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
               <Path
                 d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
-                fill="#6b21a8"
+                fill="#0e7490"
               />
             </Svg>
           </View>
         ) : (
           <LinearGradient
-            colors={['#3d1f6e', '#5b1a47']}
+            colors={['#0c4a6e', '#0e7490']}
             start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
             style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
           >
             <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
               <Path
                 d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
-                fill="#d8b4fe"
+                fill={Accent[300] ?? '#67e8f9'}
               />
             </Svg>
           </LinearGradient>
@@ -210,7 +215,7 @@ const NotificationCard = React.memo(({ item, isRead, onPress }: NotifCardProps) 
       <View style={{ flex: 1 }}>
         {/* Label */}
         <Text style={{
-          color: isRead ? colors.textDisabled : '#a855f7',
+          color: isRead ? colors.textDisabled : Stock.floor,
           fontSize: 11,
           fontWeight: '600',
           textTransform: 'uppercase',
@@ -246,7 +251,7 @@ const NotificationCard = React.memo(({ item, isRead, onPress }: NotifCardProps) 
 
         {/* Timestamp */}
         <Text style={{
-          color: isRead ? colors.textDisabled : '#a855f7',
+          color: isRead ? colors.textDisabled : Stock.floor,
           fontSize: 12,
           marginTop: 6,
           fontWeight: isRead ? '400' : '600',
@@ -259,7 +264,7 @@ const NotificationCard = React.memo(({ item, isRead, onPress }: NotifCardProps) 
       {!isRead && (
         <View style={{
           width: 10, height: 10, borderRadius: 5,
-          backgroundColor: '#a855f7',
+          backgroundColor: Stock.floor,
           marginLeft: 10, marginTop: 4, flexShrink: 0,
         }} />
       )}
@@ -291,7 +296,8 @@ const NotificationDetailModal: React.FC<NotifDetailProps> = ({ msg, onClose }) =
           borderTopLeftRadius: 24, borderTopRightRadius: 24,
           paddingTop: 16, paddingBottom: 40,
           borderTopWidth: 1, borderTopColor: colors.borderSubtle,
-          maxHeight: '80%',
+          maxHeight: '90%',
+          flex: 1,
         }}>
           {/* Handle */}
           <View style={{
@@ -307,13 +313,13 @@ const NotificationDetailModal: React.FC<NotifDetailProps> = ({ msg, onClose }) =
           }}>
             <View style={{
               width: 40, height: 40, borderRadius: 20,
-              backgroundColor: '#2d1a4a', borderWidth: 1, borderColor: 'rgba(168,85,247,0.4)',
+              backgroundColor: '#0c2333', borderWidth: 1, borderColor: 'rgba(6,182,212,0.4)',
               alignItems: 'center', justifyContent: 'center', marginRight: 12,
             }}>
               <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
                 <Path
                   d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
-                  fill="#a855f7"
+                  fill={Stock.floor}
                 />
               </Svg>
             </View>
@@ -334,15 +340,19 @@ const NotificationDetailModal: React.FC<NotifDetailProps> = ({ msg, onClose }) =
           </View>
 
           {/* Full content */}
-          <Text style={{
-            color: colors.textSecondary,
-            fontSize: 15,
-            lineHeight: 24,
-            paddingHorizontal: 20,
-            paddingTop: 18,
-          }}>
-            {msg.content}
-          </Text>
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20 }}
+            showsVerticalScrollIndicator={false}
+          >
+            <Text style={{
+              color: colors.textSecondary,
+              fontSize: 15,
+              lineHeight: 24,
+            }}>
+              {msg.content}
+            </Text>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -358,7 +368,7 @@ const EmptyDirect: React.FC = () => {
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingBottom: 80 }}>
       <View style={{
         width: 88, height: 88, borderRadius: 44,
-        backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: 'rgba(124,58,237,0.15)', alignItems: 'center', justifyContent: 'center', marginBottom: 18,
+        backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: 'rgba(6,182,212,0.15)', alignItems: 'center', justifyContent: 'center', marginBottom: 18,
       }}>
         <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
           <Path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z" fill={Neutral.gray700} />
@@ -379,7 +389,7 @@ const EmptyNotifications: React.FC = () => {
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingBottom: 80 }}>
       <View style={{
         width: 88, height: 88, borderRadius: 44,
-        backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: 'rgba(168,85,247,0.2)',
+        backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: 'rgba(6,182,212,0.2)',
         alignItems: 'center', justifyContent: 'center', marginBottom: 18,
       }}>
         <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
@@ -402,6 +412,7 @@ const EmptyNotifications: React.FC = () => {
 export const GroupHubScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
   const [activeTab, setActiveTab] = useState<0 | 1>(0);
+  const { setUnreadCount } = useNotifications();
 
   // Direct chat
   const [directSessions, setDirectSessions] = useState<DirectSessionListItem[]>([]);
@@ -411,6 +422,8 @@ export const GroupHubScreen: React.FC = () => {
   const [systemSessionId, setSystemSessionId] = useState<number | null>(null);
   // Track which message IDs have been "read" locally (opened detail modal)
   const [readIds, setReadIds] = useState<Set<number>>(new Set());
+  // Track IDs seen in previous fetch to detect truly new notifications
+  const seenIdsRef = useRef<Set<number>>(new Set());
   // Detail modal
   const [selectedNotif, setSelectedNotif] = useState<ChatMessageSimpleDto | null>(null);
 
@@ -434,21 +447,79 @@ export const GroupHubScreen: React.FC = () => {
         chatService.getSystemNotifications().catch(() => ({ messages: [], sessionId: null })),
       ]);
       setDirectSessions(direct);
-      setNotifications(systemResult.messages);
+
+      const msgs: ChatMessageSimpleDto[] = systemResult.messages;
+      setNotifications(msgs);
       setSystemSessionId(systemResult.sessionId);
+
+      // Calculate unread count and update badge
+      const unread = msgs.filter(m => m.isUnreadForCurrentUser);
+      setUnreadCount(unread.length);
+
+      // Fire local push notification for brand-new unread messages
+      const newUnread = unread.filter(m => !seenIdsRef.current.has(m.id));
+      if (newUnread.length > 0 && seenIdsRef.current.size > 0) {
+        // Only fire if we already had a previous fetch (not on first load)
+        const first = newUnread[0];
+        const firstLine = first.content.split('\n')[0] ?? '';
+        await sendLocalNotification(
+          'Thông báo hệ thống',
+          newUnread.length === 1 ? firstLine : `${newUnread.length} thông báo mới`,
+        );
+      }
+
+      // Record all fetched IDs as seen
+      msgs.forEach(m => seenIdsRef.current.add(m.id));
     } catch {
       setError('Không thể tải dữ liệu');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [setUnreadCount]);
 
   useFocusEffect(
     useCallback(() => {
       loadAll();
     }, [loadAll]),
   );
+
+  // Real-time: when a new system notification arrives via SignalR while this screen is mounted,
+  // prepend it to the list immediately — no need to switch tabs to see it.
+  useEffect(() => {
+    const unsub = notificationHubService.onSystemMessage((payload) => {
+      const newMsg: ChatMessageSimpleDto = {
+        id: payload.messageId,
+        role: 'assistant',
+        senderId: null,
+        senderName: null,
+        content: payload.content,
+        createdAt: payload.createdAt,
+        isUnreadForCurrentUser: true,
+      };
+      setNotifications(prev => [newMsg, ...prev]);
+    });
+    return unsub;
+  }, []);
+
+  // Real-time: when a direct message arrives, update the session row preview immediately.
+  useEffect(() => {
+    const unsub = notificationHubService.onDirectMessage((payload) => {
+      setDirectSessions(prev =>
+        prev.map(s =>
+          s.sessionId === payload.sessionId
+            ? {
+                ...s,
+                lastMessageContent: payload.content,
+                lastMessageAt: payload.createdAt,
+                hasUnread: true,
+              }
+            : s,
+        ),
+      );
+    });
+    return unsub;
+  }, []);
 
   const handleDirectPress = useCallback((item: DirectSessionListItem) => {
     navigation.getParent()?.navigate('ChatConversation' as never, {
@@ -528,12 +599,14 @@ export const GroupHubScreen: React.FC = () => {
     <RefreshControl
       refreshing={isRefreshing}
       onRefresh={() => loadAll(true)}
-      tintColor="#a78bfa"
+      tintColor={Stock.floor}
     />
   );
 
   const { colors } = useTheme();
   const { strings } = useLanguage();
+  const insets = useSafeAreaInsets();
+  const headerTop = useHeaderInsets();
 
   const TABS = [strings.groupHub.messages, strings.groupHub.notifications];
 
@@ -546,7 +619,7 @@ export const GroupHubScreen: React.FC = () => {
         <LinearGradient
           colors={colors.gradientHeader}
           style={{
-            paddingTop: 14,
+            paddingTop: headerTop,
             paddingBottom: 0,
             borderBottomWidth: 1,
             borderBottomColor: colors.borderFaint,
@@ -573,15 +646,15 @@ export const GroupHubScreen: React.FC = () => {
                 onPress={openModal}
                 style={{
                   width: 42, height: 42, borderRadius: 21,
-                  backgroundColor: 'rgba(124,58,237,0.15)',
-                  borderWidth: 1, borderColor: 'rgba(124,58,237,0.3)',
+                  backgroundColor: 'rgba(6,182,212,0.15)',
+                  borderWidth: 1, borderColor: 'rgba(6,182,212,0.3)',
                   alignItems: 'center', justifyContent: 'center',
                 }}
               >
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
                   <Path
                     d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
-                    fill="#a78bfa"
+                    fill={Stock.floor}
                   />
                 </Svg>
               </TouchableOpacity>
@@ -593,7 +666,13 @@ export const GroupHubScreen: React.FC = () => {
             {TABS.map((tab, i) => (
               <TouchableOpacity
                 key={tab}
-                onPress={() => setActiveTab(i as 0 | 1)}
+                onPress={() => {
+                  setActiveTab(i as 0 | 1);
+                  // Clear badge when user opens notifications tab
+                  if (i === 1) {
+                    setUnreadCount(0);
+                  }
+                }}
                 style={{
                   marginRight: 24,
                   paddingTop: 10,
@@ -604,7 +683,7 @@ export const GroupHubScreen: React.FC = () => {
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
                   <Text style={{
-                    color: activeTab === i ? '#c4b5fd' : Neutral.gray500,
+                    color: activeTab === i ? '#67e8f9' : Neutral.gray500,
                     fontSize: 14,
                     fontWeight: activeTab === i ? '700' : '500',
                   }}>
@@ -613,7 +692,7 @@ export const GroupHubScreen: React.FC = () => {
                   {/* unread badge on Thông báo tab */}
                   {i === 1 && unreadNotifCount > 0 && (
                     <LinearGradient
-                      colors={['#7c3aed', '#ec4899']}
+                      colors={[Stock.floor, '#14b8a6']}
                       start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
                       style={{
                         marginLeft: 6,
@@ -630,7 +709,7 @@ export const GroupHubScreen: React.FC = () => {
                 </View>
                 {activeTab === i ? (
                   <LinearGradient
-                    colors={['#7c3aed', '#ec4899']}
+                    colors={[Stock.floor, '#14b8a6']}
                     start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
                     style={{ height: 2.5, width: '100%', borderRadius: 2 }}
                   />
@@ -645,11 +724,11 @@ export const GroupHubScreen: React.FC = () => {
         {/* Content area */}
         {isLoading ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            <ActivityIndicator size="large" color="#a78bfa" />
+            <ActivityIndicator size="large" color={Stock.floor} />
           </View>
         ) : error ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
-            <Text style={{ color: '#ef4444', fontSize: 14, textAlign: 'center', marginBottom: 14 }}>{error}</Text>
+            <Text style={{ color: Semantic.danger, fontSize: 14, textAlign: 'center', marginBottom: 14 }}>{error}</Text>
             <TouchableOpacity
               onPress={() => loadAll()}
               style={{ backgroundColor: colors.bgElevated, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10 }}
@@ -664,7 +743,7 @@ export const GroupHubScreen: React.FC = () => {
               renderItem={renderDirectItem}
               keyExtractor={item => String(item.sessionId)}
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: 100 }}
+              contentContainerStyle={{ paddingBottom: 130 }}
               refreshControl={refreshControl}
               removeClippedSubviews
               initialNumToRender={15}
@@ -678,7 +757,7 @@ export const GroupHubScreen: React.FC = () => {
               renderItem={renderNotifItem}
               keyExtractor={item => String(item.id)}
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: 100 }}
+              contentContainerStyle={{ paddingBottom: 130 }}
               refreshControl={refreshControl}
               removeClippedSubviews
               initialNumToRender={20}
@@ -728,7 +807,7 @@ export const GroupHubScreen: React.FC = () => {
               <View style={{
                 backgroundColor: colors.bgElevated, borderRadius: 14,
                 borderWidth: 1,
-                borderColor: searchInput.trim() ? 'rgba(124,58,237,0.4)' : colors.borderFaint,
+                borderColor: searchInput.trim() ? 'rgba(6,182,212,0.4)' : colors.borderFaint,
                 paddingHorizontal: 16, paddingVertical: 14,
                 marginBottom: 8,
               }}>
@@ -747,7 +826,7 @@ export const GroupHubScreen: React.FC = () => {
               </View>
 
               {searchError !== null && (
-                <Text style={{ color: '#ef4444', fontSize: 13, marginBottom: 10 }}>{searchError}</Text>
+                <Text style={{ color: Semantic.danger, fontSize: 13, marginBottom: 10 }}>{searchError}</Text>
               )}
 
               <TouchableOpacity
@@ -756,7 +835,7 @@ export const GroupHubScreen: React.FC = () => {
                 style={{ borderRadius: 14, overflow: 'hidden', marginTop: 10 }}
               >
                 <LinearGradient
-                  colors={searchInput.trim() ? ['#7c3aed', '#ec4899'] : [colors.bgElevated, colors.bgElevated]}
+                  colors={searchInput.trim() ? [Stock.floor, '#14b8a6'] : [colors.bgElevated, colors.bgElevated]}
                   style={{ paddingVertical: 14, alignItems: 'center', justifyContent: 'center' }}
                 >
                   {isSearching ? (

@@ -6,7 +6,7 @@ import React, { createContext, useContext, useState, ReactNode, useEffect, useMe
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ImageSourcePropType } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
-import { createWorkspace, getMyWorkspaces, updateWorkspace } from '@/services/workspaceService';
+import { createWorkspace, getMyWorkspaces, updateWorkspace, deleteWorkspace as deleteWorkspaceAPI } from '@/services/workspaceService';
 import type { Workspace } from '@/types/workspace';
 
 const MODULE_STORAGE_KEY = 'dashboard_modules';
@@ -91,6 +91,9 @@ interface ModuleContextType {
   currentWorkspaceId: string | null;
   selectWorkspace: (workspaceId: string) => Promise<void>;
   refreshWorkspace: () => Promise<void>;
+  createNewWorkspace: (name: string) => Promise<boolean>;
+  renameWorkspace: (workspaceKey: string, newName: string) => Promise<boolean>;
+  deleteCurrentWorkspace: (workspaceKey: string) => Promise<boolean>;
 }
 
 const ModuleContext = createContext<ModuleContextType | undefined>(undefined);
@@ -172,7 +175,7 @@ export const ModuleProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
       try {
         await updateWorkspace(workspaceIdRef.current, {
-          workspaceId: String(workspaceIdRef.current),
+          workspaceId: workspaceIdRef.current,
           workspaceName: workspaceNameRef.current,
           layoutJson: buildLayoutJson(items),
           isDefault: workspaceDefaultRef.current,
@@ -224,6 +227,7 @@ export const ModuleProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         const createRes = await createWorkspace({
           workspaceName: DEFAULT_WORKSPACE_NAME,
           layoutJson: buildLayoutJson(localModules),
+          type: 2, // Mobile
           isDefault: true,
         });
 
@@ -317,6 +321,80 @@ export const ModuleProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     saveModulesToStorage,
   ]);
 
+  const createNewWorkspace = useCallback(async (name: string): Promise<boolean> => {
+    try {
+      const res = await createWorkspace({
+        workspaceName: name.trim(),
+        layoutJson: { modules: [] },
+        type: 2,
+        isDefault: false,
+      });
+      if (!res.isSuccess || !res.data) return false;
+      const newWs = res.data;
+      const newKey = `workspace-${newWs.id}`;
+      workspaceEntityMapRef.current = { ...workspaceEntityMapRef.current, [newKey]: newWs };
+      setWorkspaces(prev => [...prev, { id: newKey, name: newWs.workspaceName }]);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const renameWorkspace = useCallback(async (workspaceKey: string, newName: string): Promise<boolean> => {
+    const ws = workspaceEntityMapRef.current[workspaceKey];
+    if (!ws) return false;
+    try {
+      const res = await updateWorkspace(ws.id, {
+        workspaceId: ws.id,
+        workspaceName: newName.trim(),
+        layoutJson: ws.layoutJson as any,
+        isDefault: ws.isDefault,
+      });
+      if (!res.isSuccess || !res.data) return false;
+      const updated = res.data;
+      workspaceEntityMapRef.current = { ...workspaceEntityMapRef.current, [workspaceKey]: updated };
+      if (workspaceIdRef.current === ws.id) workspaceNameRef.current = updated.workspaceName;
+      setWorkspaces(prev => prev.map(w => w.id === workspaceKey ? { ...w, name: updated.workspaceName } : w));
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const deleteCurrentWorkspace = useCallback(async (workspaceKey: string): Promise<boolean> => {
+    const ws = workspaceEntityMapRef.current[workspaceKey];
+    if (!ws) return false;
+    try {
+      const res = await deleteWorkspaceAPI(ws.id);
+      if (!res.isSuccess) return false;
+      const newMap = { ...workspaceEntityMapRef.current };
+      delete newMap[workspaceKey];
+      workspaceEntityMapRef.current = newMap;
+      const isCurrent = currentWorkspaceId === workspaceKey;
+      setWorkspaces(prev => prev.filter(w => w.id !== workspaceKey));
+      if (isCurrent) {
+        const remaining = Object.entries(workspaceEntityMapRef.current);
+        if (remaining.length > 0) {
+          const [newKey, newWs] = remaining[0];
+          workspaceIdRef.current = newWs.id;
+          workspaceNameRef.current = newWs.workspaceName;
+          workspaceDefaultRef.current = newWs.isDefault;
+          setCurrentWorkspaceId(newKey);
+          const mods = mapWorkspaceToModules(newWs);
+          setModules(mods);
+          void saveModulesToStorage(mods);
+        } else {
+          workspaceIdRef.current = null;
+          setCurrentWorkspaceId(null);
+          setModules([]);
+        }
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }, [currentWorkspaceId, mapWorkspaceToModules, saveModulesToStorage]);
+
   useEffect(() => {
     hydrateWorkspace();
 
@@ -359,8 +437,11 @@ export const ModuleProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       currentWorkspaceId,
       selectWorkspace,
       refreshWorkspace: hydrateWorkspace,
+      createNewWorkspace,
+      renameWorkspace,
+      deleteCurrentWorkspace,
     }),
-    [modules, isWorkspaceLoading, workspaces, currentWorkspaceId, selectWorkspace, hydrateWorkspace]
+    [modules, isWorkspaceLoading, workspaces, currentWorkspaceId, selectWorkspace, hydrateWorkspace, createNewWorkspace, renameWorkspace, deleteCurrentWorkspace]
   );
 
   return (

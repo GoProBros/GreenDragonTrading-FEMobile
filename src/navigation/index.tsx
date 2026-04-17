@@ -1,4 +1,5 @@
 import React from 'react';
+import { View, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { MainNavigator } from './MainNavigator';
@@ -11,6 +12,7 @@ import {
   StockDetailScreen,
   AIChatHistoryScreen,
   ChatConversationScreen,
+  NewsDetailScreen,
 } from '@/screens';
 import { RootStackParamList, AuthStackParamList } from '@/types';
 import { useAuth } from '@/context/AuthContext';
@@ -28,7 +30,17 @@ const AuthNavigator: React.FC = () => {
 };
 
 const RootNavigatorContent: React.FC = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
+
+  // Show loading screen while checking auth status on cold start
+  // This prevents the Auth→Main navigation flip that corrupts Android native stack
+  if (isLoading) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#0d0d0d', alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator size="large" color="#16a34a" />
+      </View>
+    );
+  }
 
   return (
     <RootStack.Navigator screenOptions={{ headerShown: false }}>
@@ -43,6 +55,7 @@ const RootNavigatorContent: React.FC = () => {
           <RootStack.Screen name="AIChatHistory" component={AIChatHistoryScreen} />
           <RootStack.Screen name="StockDetail" component={StockDetailScreen} />
           <RootStack.Screen name="ChatConversation" component={ChatConversationScreen} />
+          <RootStack.Screen name="NewsDetail" component={NewsDetailScreen} />
         </>
       )}
     </RootStack.Navigator>

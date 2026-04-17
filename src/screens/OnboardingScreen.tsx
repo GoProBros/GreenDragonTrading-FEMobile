@@ -14,7 +14,7 @@ import {
   StatusBar,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Primary, Spacing, Typography, BorderRadius } from '@/constants';
+import { Primary, Spacing, Typography, BorderRadius, Neutral } from '@/constants';
 
 const { width, height } = Dimensions.get('window');
 
@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
   title: {
     ...Typography.h1,
     fontSize: 28,
-    color: '#ffffff',
+    color: Neutral.white,
     textAlign: 'center',
     marginBottom: Spacing[4],
     lineHeight: 36,
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
   },
   nextButtonText: {
     ...Typography.body,
-    color: '#ffffff',
+    color: Neutral.white,
     fontWeight: '600',
     fontSize: 16,
   },

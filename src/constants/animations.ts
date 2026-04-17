@@ -1,5 +1,5 @@
 /**
- * KafiStock Design System - Animations
+ * KF Stock Design System - Animations
  * Animation durations và easing functions
  */
 

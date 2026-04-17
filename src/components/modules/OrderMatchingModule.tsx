@@ -10,7 +10,7 @@ import {
   ActivityIndicator, Keyboard, Platform,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { Primary, Neutral, Stock } from '@/constants';
+import { Primary, Neutral, Stock, darkColors } from '@/constants';
 import { useMarketData } from '@/context';
 import marketDataService from '@/services/marketDataService';
 import symbolService from '@/services/symbolService';
@@ -96,7 +96,8 @@ export const OrderMatchingModule: React.FC = () => {
     if (!isConnected) return;
 
     const unsubRecent = marketDataService.onRecentTradesReceived((recent: RecentTradeDto[]) => {
-      setTrades(recent.map(t => ({
+      const filtered = recent.filter(t => !t.ticker || t.ticker.toUpperCase() === ticker.toUpperCase());
+      setTrades(filtered.map(t => ({
         id: ++tradeIdCounter,
         time: t.time,
         price: t.price,
@@ -206,7 +207,7 @@ export const OrderMatchingModule: React.FC = () => {
         {/* Dropdown */}
         {showDropdown && searchResults.length > 0 && (
           <View style={{
-            backgroundColor: '#0d0d0d', borderRadius: 10, marginTop: 4,
+            backgroundColor: darkColors.bgScreen, borderRadius: 10, marginTop: 4,
             borderWidth: 1, borderColor: 'rgba(74,222,128,0.15)',
             maxHeight: 160, overflow: 'hidden',
           }}>
@@ -240,12 +241,12 @@ export const OrderMatchingModule: React.FC = () => {
       }}>
         <View style={{ alignItems: 'center', flex: 1 }}>
           <Text style={{ color: Neutral.gray500, fontSize: 9, textTransform: 'uppercase', letterSpacing: 0.5 }}>KL Khớp</Text>
-          <Text style={{ color: '#e5e7eb', fontSize: 13, fontWeight: '700', marginTop: 1 }}>{fmtVol(totalVol)}</Text>
+          <Text style={{ color: Neutral.gray200, fontSize: 13, fontWeight: '700', marginTop: 1 }}>{fmtVol(totalVol)}</Text>
         </View>
         <View style={{ width: 1, backgroundColor: 'rgba(255,255,255,0.07)', marginVertical: 2 }} />
         <View style={{ alignItems: 'center', flex: 1 }}>
           <Text style={{ color: Neutral.gray500, fontSize: 9, textTransform: 'uppercase', letterSpacing: 0.5 }}>Giá Trị</Text>
-          <Text style={{ color: '#e5e7eb', fontSize: 13, fontWeight: '700', marginTop: 1 }}>{fmtVal(totalVal)}</Text>
+          <Text style={{ color: Neutral.gray200, fontSize: 13, fontWeight: '700', marginTop: 1 }}>{fmtVal(totalVal)}</Text>
         </View>
         <View style={{ width: 1, backgroundColor: 'rgba(255,255,255,0.07)', marginVertical: 2 }} />
         <View style={{ alignItems: 'center', flex: 1 }}>
@@ -281,7 +282,7 @@ export const OrderMatchingModule: React.FC = () => {
               const isBuy  = trade.side === 'B';
               const isSell = trade.side === 'S';
               const pColor = getPriceColor(trade.price, refPrice, ceiling, floor);
-              const vColor = isBuy ? '#86efac' : isSell ? '#fca5a5' : Neutral.gray400;
+              const vColor = isBuy ? Primary[300] : isSell ? '#fca5a5' : Neutral.gray400;
               const bgFrom = isBuy
                 ? 'rgba(22,101,52,0.45)'
                 : isSell

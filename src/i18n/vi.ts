@@ -97,7 +97,7 @@ export const vi = {
     sessionCount: (n: number) => `${n} hội thoại`,
     thinking: 'Đang xử lý...',
     inputPlaceholder: 'Nhập tin nhắn...',
-    welcomeTitle: 'Xin chào! Tôi là Kafi AI',
+    welcomeTitle: 'Xin chào! Tôi là KF AI',
     welcomeSubtitle: 'Hỏi tôi bất cứ điều gì về thị trường chứng khoán Việt Nam',
     suggestions: [
       'Phân tích cổ phiếu VCB hôm nay',
@@ -177,6 +177,14 @@ export const vi = {
     message: 'Bạn có chắc chắn muốn đăng xuất không?',
     confirm: 'Đăng xuất',
     cancel: 'Hủy',
+  },
+
+  // ─── Legal ────────────────────────────────────────────────────────
+  legal: {
+    sectionTitle: 'Pháp lý & Điều khoản',
+    privacy: 'Chính sách quyền riêng tư',
+    terms: 'Điều khoản sử dụng',
+    security: 'Chính sách bảo mật',
   },
 };
 

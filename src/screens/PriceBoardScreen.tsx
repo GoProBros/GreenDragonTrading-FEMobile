@@ -8,24 +8,29 @@ import {
   View,
   Text,
   StatusBar,
-  SafeAreaView,
   ScrollView,
   TouchableOpacity,
   FlatList,
   TextInput,
   Animated,
+  StyleSheet,
   ActivityIndicator,
   Modal,
+  Keyboard,
   type ViewToken,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Stock, Neutral, Primary } from '@/constants';
+import { Stock, Neutral, Primary, Semantic } from '@/constants';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
+import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { useWatchlist, useMarketDataActions, useLanguage } from '@/context';
 import { useTheme } from '@/context/ThemeContext';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHeaderInsets } from '@/hooks/useHeaderInsets';
 import { AddTickerModal } from '@/components/modals/AddTickerModal';
+import { useDebounce } from '@/hooks/useDebounce';
 import { fetchAllMarketIndices, fetchLiveIndices, type MarketIndexInfo } from '@/services/indexService';
 import symbolService from '@/services/symbolService';
 import marketDataService from '@/services/marketDataService';
@@ -35,6 +40,7 @@ import { HeatmapModule } from '@/components/modules/HeatmapModule';
 import { OrderMatchingModule } from '@/components/modules/OrderMatchingModule';
 import { GlobalStockChartModule } from '@/components/modules/GlobalStockChartModule';
 import { VNStockChartModule } from '@/components/modules/VNStockChartModule';
+import { NewsModule } from '@/components/modules/NewsModule';
 
 interface StockData {
   id: string;
@@ -99,11 +105,24 @@ const MarketTickerRow = React.memo(({ ticker, onPress }: MarketTickerRowProps) =
   const [data, setData] = useState<MarketSymbolDto | undefined>(
     () => marketDataService.getSymbolSnapshot(ticker)
   );
+  const flashUpAnim = useRef(new Animated.Value(0)).current;
+  const flashDownAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     setData(marketDataService.getSymbolSnapshot(ticker));
-    return marketDataService.onTickerData(ticker, setData);
-  }, [ticker]);
+    let prev: number | undefined;
+    return marketDataService.onTickerData(ticker, (next) => {
+      setData(next);
+      if (prev !== undefined && next?.lastPrice !== undefined) {
+        const targetAnim = next.lastPrice > prev ? flashUpAnim : flashDownAnim;
+        Animated.sequence([
+          Animated.timing(targetAnim, { toValue: 0.25, duration: 60, useNativeDriver: true }),
+          Animated.timing(targetAnim, { toValue: 0, duration: 400, useNativeDriver: true }),
+        ]).start();
+      }
+      prev = next?.lastPrice;
+    });
+  }, [ticker, flashUpAnim, flashDownAnim]);
 
   const priceColor = calcPriceColor(data);
   const priceText = data?.lastPrice ? (data.lastPrice / 1000).toFixed(2) : '--';
@@ -113,27 +132,134 @@ const MarketTickerRow = React.memo(({ ticker, onPress }: MarketTickerRowProps) =
     : '--';
   const totalVol = data?.totalVol ?? 0;
   const volText = totalVol >= 1000000
-    ? `${(totalVol / 1000000).toFixed(2)}M`
+    ? `${(totalVol / 1000000).toFixed(2)}Tr`
     : totalVol >= 1000
-      ? `${(totalVol / 1000).toFixed(0)}K`
+      ? `${(totalVol / 1000).toFixed(0)}N`
       : totalVol > 0 ? totalVol.toLocaleString() : '--';
 
   return (
     <TouchableOpacity
-      className="flex-row items-center px-4 py-3.5 border-b"
-      style={{ borderBottomColor: colors.borderFaint }}
+      style={{ borderBottomWidth: 1, borderBottomColor: colors.borderFaint, overflow: 'hidden' }}
       onPress={() => onPress(ticker)}
       activeOpacity={0.7}
     >
-      <Text className="flex-1 text-[14px] font-bold" style={{ color: priceColor }}>{ticker}</Text>
-      <Text className="flex-1 text-[14px] font-semibold text-right" style={{ color: priceColor }}>{priceText}</Text>
-      <Text className="flex-1 text-[13px] font-semibold text-center" style={{ color: priceColor }}>{changeText}</Text>
-      <Text className="flex-[1.2] text-[13px] text-right" style={{ color: colors.textMuted }}>{volText}</Text>
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          ...StyleSheet.absoluteFillObject,
+          backgroundColor: Stock.increase,
+          opacity: flashUpAnim,
+        }}
+      />
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          ...StyleSheet.absoluteFillObject,
+          backgroundColor: Stock.decrease,
+          opacity: flashDownAnim,
+        }}
+      />
+      <View className="flex-row items-center px-4 py-3.5">
+        <Text className="flex-1 text-[14px] font-bold" style={{ color: priceColor }}>{ticker}</Text>
+        <Text className="flex-1 text-[14px] font-semibold text-right" style={{ color: priceColor }}>{priceText}</Text>
+        <Text className="flex-1 text-[13px] font-semibold text-center" style={{ color: priceColor }}>{changeText}</Text>
+        <Text className="flex-[1.2] text-[13px] text-right" style={{ color: colors.textMuted }}>{volText}</Text>
+      </View>
     </TouchableOpacity>
   );
 });
 
 
+
+/* ─── WatchlistTickerRow ─── */
+interface WatchlistTickerRowProps {
+  ticker: string;
+  onPress: (ticker: string) => void;
+  onRemove: (ticker: string) => void;
+}
+
+const WatchlistTickerRow = React.memo(({ ticker, onPress, onRemove }: WatchlistTickerRowProps) => {
+  const { colors } = useTheme();
+  const [data, setData] = useState<MarketSymbolDto | undefined>(
+    () => marketDataService.getSymbolSnapshot(ticker)
+  );
+  const flashUpAnim = useRef(new Animated.Value(0)).current;
+  const flashDownAnim = useRef(new Animated.Value(0)).current;
+  const prevPriceRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    const snapshot = marketDataService.getSymbolSnapshot(ticker);
+    setData(snapshot);
+    prevPriceRef.current = snapshot?.lastPrice;
+
+    return marketDataService.onTickerData(ticker, (newData) => {
+      const prev = prevPriceRef.current;
+      const next = newData.lastPrice;
+      if (prev !== undefined && next !== prev) {
+        const targetAnim = next > prev ? flashUpAnim : flashDownAnim;
+        Animated.sequence([
+          Animated.timing(targetAnim, { toValue: 0.25, duration: 60, useNativeDriver: true }),
+          Animated.timing(targetAnim, { toValue: 0, duration: 400, useNativeDriver: true }),
+        ]).start();
+      }
+      prevPriceRef.current = next;
+      setData(newData);
+    });
+  }, [ticker, flashUpAnim, flashDownAnim]);
+
+  const priceColor = calcPriceColor(data);
+  const priceText = data?.lastPrice ? (data.lastPrice / 1000).toFixed(2) : '--';
+  const change = data?.change ?? 0;
+  const changeText = data
+    ? change === 0 ? '-' : change > 0 ? `+${(change / 1000).toFixed(2)}` : (change / 1000).toFixed(2)
+    : '--';
+  const totalVol = data?.totalVol ?? 0;
+  const volText = totalVol >= 1000000
+    ? `${(totalVol / 1000000).toFixed(2)}Tr`
+    : totalVol >= 1000
+      ? `${(totalVol / 1000).toFixed(0)}N`
+      : totalVol > 0 ? totalVol.toLocaleString() : '--';
+
+  return (
+    <TouchableOpacity
+      style={{ borderBottomWidth: 1, borderBottomColor: colors.borderFaint, overflow: 'hidden' }}
+      onPress={() => onPress(ticker)}
+      activeOpacity={0.7}
+    >
+      {/* Flash overlays */}
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          ...StyleSheet.absoluteFillObject,
+          backgroundColor: Stock.increase,
+          opacity: flashUpAnim,
+        }}
+      />
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          ...StyleSheet.absoluteFillObject,
+          backgroundColor: Stock.decrease,
+          opacity: flashDownAnim,
+        }}
+      />
+      <View className="flex-row items-center px-4 py-3.5">
+        <Text className="flex-1 text-[14px] font-bold" style={{ color: priceColor }}>{ticker}</Text>
+        <Text className="flex-1 text-[14px] font-semibold text-right" style={{ color: priceColor }}>{priceText}</Text>
+        <Text className="flex-1 text-[13px] font-semibold text-center" style={{ color: priceColor }}>{changeText}</Text>
+        <Text className="flex-[1.2] text-[13px] text-right" style={{ color: colors.textMuted }}>{volText}</Text>
+        <TouchableOpacity
+          className="w-[30px] items-center justify-center ml-2"
+          onPress={(e) => { e.stopPropagation(); onRemove(ticker); }}
+        >
+          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+            <Path d="M6 18L18 6M6 6l12 12" stroke={Semantic.danger} strokeWidth={2} strokeLinecap="round" />
+          </Svg>
+        </TouchableOpacity>
+      </View>
+    </TouchableOpacity>
+  );
+});
 
 function normalizeIndexCode(rawCode: string | undefined): string {
   const code = (rawCode || '').toUpperCase().replace(/\s+/g, '');
@@ -166,13 +292,17 @@ function areStringArraysEqual(a: string[], b: string[]): boolean {
 export const PriceBoardScreen: React.FC = () => {
   const { colors } = useTheme();
   const { strings } = useLanguage();
+  const insets = useSafeAreaInsets();
+  const headerTop = useHeaderInsets();
+  const tabBarHeight = useBottomTabBarHeight();
+  // Dynamic bottom padding accounting for custom absolute tab bar
+  const listPaddingBottom = tabBarHeight + insets.bottom + 16;
   const tabs = [
     strings.priceBoard.tabWatchlist,
     strings.priceBoard.tabMarket,
     strings.priceBoard.tabOverview,
-    strings.priceBoard.tabNews,
     strings.priceBoard.tabChart,
-    strings.priceBoard.tabAnalysis,
+    strings.priceBoard.tabNews,
   ];
   const navigation = useNavigation<StackNavigationProp<any>>();
   const { 
@@ -197,16 +327,16 @@ export const PriceBoardScreen: React.FC = () => {
   // Show alert for CRUD operation errors (create/update/delete)
   // — handled via custom modal below, no useEffect needed
 
-  const { subscribeToSymbols, unsubscribeFromSymbols, getSymbolData, isConnected } = useMarketDataActions();
+  const { subscribeToSymbols, unsubscribeFromSymbols, isConnected } = useMarketDataActions();
   
   const [activeTab, setActiveTab] = useState(0);
-  // watchlistDataVersion forces watchlist FlatList to re-render rows when prices change
-  const [watchlistDataVersion, setWatchlistDataVersion] = useState(0);
-  const watchlistRafRef = useRef<number | null>(null);
   const [indexList, setIndexList] = useState<MarketIndexInfo[]>([]);
   const [indexData, setIndexData] = useState<Map<string, LiveIndexData>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [searchResults, setSearchResults] = useState<{ ticker: string; viCompanyName?: string }[]>([]);
+  const [isSearchingSymbols, setIsSearchingSymbols] = useState(false);
+  const debouncedSearchQuery = useDebounce(searchQuery, 400);
   const [showWatchlistPicker, setShowWatchlistPicker] = useState(false);
   const [showCreateWatchlist, setShowCreateWatchlist] = useState(false);
   const [showAddTickerModal, setShowAddTickerModal] = useState(false);
@@ -472,35 +602,49 @@ export const PriceBoardScreen: React.FC = () => {
     setVisibleTickerCount(prev => Math.min(prev + MARKET_TICKERS_BATCH_SIZE, marketTickers.length));
   }, [marketTickers.length, visibleTickerCount]);
 
-  // Subscribe to SignalR when selected watchlist tickers change OR when connection becomes available
+  // Subscribe to SignalR when selected watchlist tickers change.
+  // Individual WatchlistTickerRow components handle their own onTickerData callbacks.
+  // No isConnected guard — let subscribeToSymbols handle connectivity internally.
   useEffect(() => {
     if (!selectedWatchlist?.tickers?.length) return;
-    if (!isConnected) return;
 
     const tickers = selectedWatchlist.tickers.map(t => t.toUpperCase());
     subscribeToSymbols(tickers);
 
-    // Per-ticker callbacks to trigger watchlist FlatList re-render via extraData
-    const unsubs = tickers.map(t =>
-      marketDataService.onTickerData(t, () => {
-        if (watchlistRafRef.current === null) {
-          watchlistRafRef.current = requestAnimationFrame(() => {
-            watchlistRafRef.current = null;
-            setWatchlistDataVersion(v => v + 1);
-          });
-        }
-      })
-    );
-
     return () => {
       unsubscribeFromSymbols(tickers);
-      unsubs.forEach(u => u());
-      if (watchlistRafRef.current !== null) {
-        cancelAnimationFrame(watchlistRafRef.current);
-        watchlistRafRef.current = null;
-      }
     };
-  }, [selectedWatchlist?.tickers, isConnected]);
+  }, [selectedWatchlist?.tickers, subscribeToSymbols, unsubscribeFromSymbols]);
+
+  // Fetch symbol search results when debounced query changes
+  useEffect(() => {
+    if (!debouncedSearchQuery.trim()) {
+      setSearchResults([]);
+      return;
+    }
+    let cancelled = false;
+    setIsSearchingSymbols(true);
+    symbolService
+      .searchSymbols({ searchTerm: debouncedSearchQuery.trim(), isTickerOnly: false, pageIndex: 1, pageSize: 10 })
+      .then((res) => {
+        if (cancelled) return;
+        if (res.isSuccess && res.data) {
+          setSearchResults(res.data.items);
+        } else {
+          setSearchResults([]);
+        }
+      })
+      .catch(() => { if (!cancelled) setSearchResults([]); })
+      .finally(() => { if (!cancelled) setIsSearchingSymbols(false); });
+    return () => { cancelled = true; };
+  }, [debouncedSearchQuery]);
+
+  const handleSelectSearchResult = useCallback((ticker: string) => {
+    setSearchQuery('');
+    setSearchFocused(false);
+    Keyboard.dismiss();
+    navigation.getParent()?.navigate('StockDetail' as never, { ticker } as never);
+  }, [navigation]);
 
   const handleSelectWatchlist = (id: number) => {
     void selectWatchlist(id);
@@ -544,15 +688,14 @@ export const PriceBoardScreen: React.FC = () => {
     return success;
   };
 
-  const handleRemoveTickerFromWatchlist = async (ticker: string) => {
+  const handleRemoveTickerFromWatchlist = useCallback(async (ticker: string) => {
     if (!selectedWatchlistId) return;
 
     const success = await removeTickerFromWatchlist(selectedWatchlistId, ticker);
     if (success) {
-      // Refresh the selected watchlist
       await fetchWatchlistById(selectedWatchlistId);
     }
-  };
+  }, [selectedWatchlistId, removeTickerFromWatchlist, fetchWatchlistById]);
 
   const formatPrice = (num: number) => {
     // Giá VN tính theo đồng, chia 1000 để hiển thị dạng nghìn đồng
@@ -594,60 +737,28 @@ export const PriceBoardScreen: React.FC = () => {
     <MarketTickerRow ticker={ticker} onPress={handleMarketItemPress} />
   ), [handleMarketItemPress]);
 
-  const renderStockItem = ({ item }: { item: StockData }) => {
-    const changeColor = getChangeColor(item.change);
-    const changeDisplay = item.change === 0 ? '-'
-      : item.change > 0
-        ? `+${(item.change / 1000).toFixed(2)}`
-        : `${(item.change / 1000).toFixed(2)}`;
-    
-    return (
-      <TouchableOpacity
-        className="flex-row items-center px-4 py-4 border-b"
-      style={{ borderBottomColor: colors.borderFaint }}
-        onPress={() => navigation.getParent()?.navigate('StockDetail' as never, { ticker: item.symbol } as never)}
-        activeOpacity={0.7}
-      >
-        <Text className="flex-1 text-[15px] font-bold" style={{ color: changeColor }}>{item.symbol}</Text>
-        <Text className="flex-1 text-[15px] font-semibold text-right" style={{ color: changeColor }}>{formatPrice(item.price)}</Text>
-        <Text className="flex-1 text-[14px] font-semibold text-center" style={{ color: changeColor }}>
-          {changeDisplay}
-        </Text>
-        <Text className="flex-[1.2] text-[13px] font-medium text-right" style={{ color: colors.textMuted }}>{formatVolume(item.totalVolume)}</Text>
-        
-        {/* Delete button - only show in watchlist tab */}
-        {activeTab === 0 && selectedWatchlistId && (
-          <TouchableOpacity 
-            className="w-[30px] items-center justify-center ml-2"
-            onPress={(e) => {
-              e.stopPropagation();
-              handleRemoveTickerFromWatchlist(item.symbol);
-            }}
-          >
-            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-              <Path
-                d="M6 18L18 6M6 6l12 12"
-                stroke="#ef4444"
-                strokeWidth={2}
-                strokeLinecap="round"
-              />
-            </Svg>
-          </TouchableOpacity>
-        )}
-      </TouchableOpacity>
-    );
-  };
+  const handleWatchlistPress = useCallback((ticker: string) => {
+    navigation.getParent()?.navigate('StockDetail' as never, { ticker } as never);
+  }, [navigation]);
+
+  const renderWatchlistItem = useCallback(({ item: ticker }: { item: string }) => (
+    <WatchlistTickerRow
+      ticker={ticker}
+      onPress={handleWatchlistPress}
+      onRemove={handleRemoveTickerFromWatchlist}
+    />
+  ), [handleWatchlistPress, handleRemoveTickerFromWatchlist]);
 
   return (
     <>
       <StatusBar barStyle={colors.statusBarStyle as any} backgroundColor={colors.statusBarBg} translucent={false} />
-      <SafeAreaView className="flex-1" style={{ backgroundColor: colors.bgScreen }}>
+      <View className="flex-1" style={{ backgroundColor: colors.bgScreen }}>
         <LinearGradient
           colors={colors.gradientScreen as any}
           className="flex-1"
         >
           {/* Top Action Bar with Search */}
-          <View className="px-4 pt-3 pb-2">
+          <View className="px-4 pb-2" style={{ paddingTop: headerTop, zIndex: 999, elevation: 999 }}>
             {/* Search Bar */}
             <View
               className="flex-row items-center rounded-xl px-4 py-2.5 mb-3"
@@ -676,8 +787,10 @@ export const PriceBoardScreen: React.FC = () => {
                 className="flex-1 text-[15px]"
                 style={{ color: colors.textPrimary, fontSize: 15 }}
               />
-              {searchQuery.length > 0 && (
-                <TouchableOpacity onPress={() => setSearchQuery('')} className="ml-2">
+              {isSearchingSymbols ? (
+                <ActivityIndicator size="small" color={Primary[400]} style={{ marginLeft: 8 }} />
+              ) : searchQuery.length > 0 ? (
+                <TouchableOpacity onPress={() => { setSearchQuery(''); setSearchResults([]); }} className="ml-2">
                   <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
                     <Path
                       d="M18 6L6 18M6 6l12 12"
@@ -687,10 +800,58 @@ export const PriceBoardScreen: React.FC = () => {
                     />
                   </Svg>
                 </TouchableOpacity>
-              )}
+              ) : null}
             </View>
 
-            {/* Action Icons Row */}
+            {/* Search Results — inline panel, appears below search bar */}
+            {(searchResults.length > 0 || isSearchingSymbols) && searchQuery.trim().length > 0 && (
+              <View
+                style={{
+                  backgroundColor: colors.bgElevated ?? '#1e1e2e',
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: colors.borderSubtle,
+                  maxHeight: 300,
+                  overflow: 'hidden',
+                  marginBottom: 8,
+                  shadowColor: '#000',
+                  shadowOffset: { width: 0, height: 2 },
+                  shadowOpacity: 0.2,
+                  shadowRadius: 6,
+                  elevation: 8,
+                }}
+              >
+                {isSearchingSymbols && searchResults.length === 0 ? (
+                  <View style={{ padding: 20, alignItems: 'center' }}>
+                    <ActivityIndicator size="small" color={Primary[400]} />
+                  </View>
+                ) : (
+                  <ScrollView keyboardShouldPersistTaps="always" nestedScrollEnabled showsVerticalScrollIndicator={false}>
+                    {searchResults.map((item, idx) => (
+                      <TouchableOpacity
+                        key={`${item.ticker}-${idx}`}
+                        onPress={() => handleSelectSearchResult(item.ticker)}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          paddingHorizontal: 16,
+                          paddingVertical: 14,
+                          borderBottomWidth: idx < searchResults.length - 1 ? 1 : 0,
+                          borderBottomColor: colors.borderFaint,
+                        }}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={{ width: 72, fontSize: 14, fontWeight: '700', color: Primary[400] }}>{item.ticker}</Text>
+                        <Text style={{ flex: 1, fontSize: 13, color: colors.textMuted }} numberOfLines={1}>{item.viCompanyName}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                )}
+              </View>
+            )}
+
+            {/* Action Icons Row — hidden while search panel is open */}
+            {!(searchQuery.trim().length > 0 && (searchResults.length > 0 || isSearchingSymbols)) && (
             <View className="flex-row justify-between items-center">
               <TouchableOpacity
                 className="w-10 h-10 items-center justify-center"
@@ -733,61 +894,79 @@ export const PriceBoardScreen: React.FC = () => {
                 </TouchableOpacity>
               </View>
             </View>
+            )}
           </View>
 
-          {/* Header with Market Info */}
-          <View className="pt-2 pb-3">
-            <ScrollView 
-              horizontal 
+          {/* Header with Market Info - fixed height prevents layout jump when data loads */}
+          <View style={{ height: 106 }}>
+            <ScrollView
+              horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 16 }}
+              contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 13 }}
             >
-              {indexList.map(({ code, name }) => {
-                const item = indexData.get(code);
-                const isUp = (item?.change ?? 0) > 0;
-                const isDown = (item?.change ?? 0) < 0;
-                const priceColor = isUp ? Stock.increase : isDown ? Stock.decrease : colors.textPrimary;
-                const changeColor = isUp ? Stock.increase : isDown ? Stock.decrease : Neutral.gray400;
-                const priceText = item
-                  ? item.indexValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                  : '--';
-                const changeText = item ? item.change.toFixed(2) : '--';
-                const ratioText = item ? `${item.ratioChange.toFixed(2)}%` : '--';
-                const valText = item ? formatIndexVal(item.totalMatchVal) : '--';
-                const displayName = name.replace(/^chỉ số\s*/i, '').trim();
-                return (
+              {isIndexLoading && indexData.size === 0 ? (
+                // Skeleton placeholders — same size as real cards so height is stable
+                [0, 1, 2].map(i => (
                   <View
-                    key={code}
+                    key={i}
                     style={{
-                      backgroundColor: colors.bgSubtle,
+                      width: 138,
+                      height: 80,
                       borderRadius: 10,
                       marginRight: 8,
-                      minWidth: 138,
-                      paddingHorizontal: 12,
-                      paddingVertical: 10,
-                      alignItems: 'center',
+                      backgroundColor: colors.skeletonBase,
                     }}
-                  >
-                    {/* Hàng 1: tên + khối lượng */}
-                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 5 }}>
-                      <Text style={{ fontSize: 12, color: colors.textPrimary, fontWeight: '700', marginRight: 5 }} numberOfLines={1}>
-                        {displayName}
+                  />
+                ))
+              ) : (
+                indexList.map(({ code, name }) => {
+                  const item = indexData.get(code);
+                  if (!item) return null;
+                  const isUp = item.change > 0;
+                  const isDown = item.change < 0;
+                  const priceColor = isUp ? Stock.increase : isDown ? Stock.decrease : colors.textPrimary;
+                  const changeColor = isUp ? Stock.increase : isDown ? Stock.decrease : Neutral.gray400;
+                  const priceText = item.indexValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                  const changeText = item.change.toFixed(2);
+                  const ratioText = `${item.ratioChange.toFixed(2)}%`;
+                  const valText = formatIndexVal(item.totalMatchVal);
+                  const displayName = name.replace(/^chỉ số\s*/i, '').trim();
+                  return (
+                    <View
+                      key={code}
+                      style={{
+                        backgroundColor: colors.bgSubtle,
+                        borderRadius: 10,
+                        marginRight: 8,
+                        minWidth: 138,
+                        height: 80,
+                        paddingHorizontal: 12,
+                        paddingVertical: 10,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {/* Hàng 1: tên + khối lượng */}
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 5 }}>
+                        <Text style={{ fontSize: 12, color: colors.textPrimary, fontWeight: '700', marginRight: 5 }} numberOfLines={1}>
+                          {displayName}
+                        </Text>
+                        <Text style={{ fontSize: 10, color: colors.textSecondary, flexShrink: 1 }} numberOfLines={1}>
+                          {valText}
+                        </Text>
+                      </View>
+                      {/* Hàng 2: giá */}
+                      <Text style={{ fontSize: 14, fontWeight: '700', color: priceColor, letterSpacing: -0.2, marginBottom: 4 }}>
+                        {priceText}
                       </Text>
-                      <Text style={{ fontSize: 10, color: colors.textSecondary, flexShrink: 1 }} numberOfLines={1}>
-                        {valText}
+                      {/* Hàng 3: thay đổi + phần trăm */}
+                      <Text style={{ fontSize: 11, fontWeight: '600', color: changeColor }}>
+                        {changeText}{'  '}{ratioText}
                       </Text>
                     </View>
-                    {/* Hàng 2: giá */}
-                    <Text style={{ fontSize: 14, fontWeight: '700', color: priceColor, letterSpacing: -0.2, marginBottom: 4 }}>
-                      {priceText}
-                    </Text>
-                    {/* Hàng 3: thay đổi  phần trăm */}
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: changeColor }}>
-                      {changeText}{'  '}{ratioText}
-                    </Text>
-                  </View>
-                );
-              })}
+                  );
+                })
+              )}
             </ScrollView>
           </View>
 
@@ -808,7 +987,7 @@ export const PriceBoardScreen: React.FC = () => {
                   </Text>
                   {activeTab === index && (
                     <LinearGradient
-                      colors={['#16a34a', '#14b8a6']}
+                      colors={[Primary[600], '#14b8a6']}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       className="absolute -bottom-px left-0 right-0 h-[3px] rounded-t"
@@ -837,11 +1016,11 @@ export const PriceBoardScreen: React.FC = () => {
                         paddingHorizontal: 16,
                         paddingVertical: 7,
                         borderRadius: 20,
-                        backgroundColor: isActive ? '#f97316' : colors.bgSubtle,
+                        backgroundColor: isActive ? Primary[600] : colors.bgSubtle,
                         alignSelf: 'center',
                       }}
                     >
-                      <Text style={{ fontSize: 13, fontWeight: '600', color: isActive ? '#ffffff' : colors.textMuted }}>
+                      <Text style={{ fontSize: 13, fontWeight: '600', color: isActive ? Neutral.white : colors.textMuted }}>
                         {label}
                       </Text>
                     </TouchableOpacity>
@@ -881,7 +1060,7 @@ export const PriceBoardScreen: React.FC = () => {
                   onPress={() => setShowAddTickerModal(true)}
                 >
                   <LinearGradient
-                    colors={['#16a34a', '#14b8a6']}
+                    colors={[Primary[600], '#14b8a6']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     className="px-6 py-3"
@@ -895,7 +1074,7 @@ export const PriceBoardScreen: React.FC = () => {
                   onPress={() => setShowCreateWatchlist(true)}
                 >
                   <LinearGradient
-                    colors={['#16a34a', '#14b8a6']}
+                    colors={[Primary[600], '#14b8a6']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     className="px-6 py-3"
@@ -926,18 +1105,18 @@ export const PriceBoardScreen: React.FC = () => {
             // Watchlist tab content
             !watchlistFetched ? (
               // First-fetch guard: show spinner until we know what data exists
-              <View className="flex-1 items-center justify-center">
+              <View className="flex-1 items-center justify-center" style={{ paddingBottom: listPaddingBottom }}>
                 <ActivityIndicator size="large" color={Primary[400]} />
                 <Text className="mt-4" style={{ color: colors.textMuted }}>{strings.common.loading}</Text>
               </View>
             ) : watchlistError && watchlists.length === 0 ? (
               // Error state — fetch failed and no cached data
-              <View className="flex-1 items-center justify-center px-6">
+              <View className="flex-1 items-center justify-center px-6" style={{ paddingBottom: listPaddingBottom }}>
                 <View className="w-24 h-24 rounded-full items-center justify-center mb-6" style={{ backgroundColor: colors.bgSubtle }}>
                   <Svg width={48} height={48} viewBox="0 0 24 24" fill="none">
                     <Path
                       d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
-                      fill="#ef4444"
+                      fill={Semantic.danger}
                     />
                   </Svg>
                 </View>
@@ -948,7 +1127,7 @@ export const PriceBoardScreen: React.FC = () => {
                   onPress={() => void fetchWatchlists()}
                 >
                   <LinearGradient
-                    colors={['#dc2626', '#ef4444']}
+                    colors={['#dc2626', Semantic.danger]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     className="px-8 py-4"
@@ -959,11 +1138,11 @@ export const PriceBoardScreen: React.FC = () => {
               </View>
             ) : watchlists.length === 0 ? (
               // Truly empty — user has no watchlists
-              <View className="flex-1 items-center justify-center px-6">
+              <View className="flex-1 items-center justify-center px-6" style={{ paddingBottom: listPaddingBottom }}>
                 <View className="w-24 h-24 rounded-full items-center justify-center mb-6" style={{ backgroundColor: colors.bgSubtle }}>
                   <Svg width={48} height={48} viewBox="0 0 24 24" fill="none">
                     <Path
-                      d="M9 11H3v2h6v-2zm0 4H3v2h6v-2zm0-8H3v2h6V7zm0 12H3v2h6v-2zm2-8v6c0 1.1.9 2 2 2h9l-5-5 1.41-1.41L21.18 15H21V5c0-1.1-.9-2-2-2H5.82l2 2H19v10h-6c-1.1 0-2 .9-2 2v2H5V5h.18l2 2z"
+                      d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"
                       fill={Neutral.gray400}
                     />
                   </Svg>
@@ -975,7 +1154,7 @@ export const PriceBoardScreen: React.FC = () => {
                   onPress={() => setShowCreateWatchlist(true)}
                 >
                   <LinearGradient
-                    colors={['#16a34a', '#14b8a6']}
+                    colors={[Primary[600], '#14b8a6']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     className="px-8 py-4"
@@ -987,26 +1166,15 @@ export const PriceBoardScreen: React.FC = () => {
             ) : selectedWatchlist && selectedWatchlist.tickers.length > 0 ? (
               <FlatList
                 key="watchlist-flatlist"
-                data={selectedWatchlist.tickers.map((ticker, index) => {
-                  const md = getSymbolData(ticker);
-                  return {
-                    id: `${ticker}-${index}`,
-                    symbol: ticker,
-                    price: md?.lastPrice ?? 0,
-                    change: md?.change ?? 0,
-                    totalVolume: md?.totalVol ?? 0,
-                    changePercent: md?.ratioChange ?? 0,
-                  };
-                })}
-                extraData={watchlistDataVersion}
-                renderItem={renderStockItem}
-                keyExtractor={item => item.id}
+                data={selectedWatchlist.tickers}
+                renderItem={renderWatchlistItem}
+                keyExtractor={(ticker, index) => `${ticker}-${index}`}
                 className="flex-1"
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ paddingBottom: 100 }}
+                contentContainerStyle={{ paddingBottom: listPaddingBottom }}
               />
             ) : (
-              <View className="flex-1 items-center justify-center px-6">
+              <View className="flex-1 items-center justify-center px-6" style={{ paddingBottom: listPaddingBottom }}>
                 <View className="w-20 h-20 rounded-full items-center justify-center mb-4" style={{ backgroundColor: colors.bgSubtle }}>
                   <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
                     <Path
@@ -1022,7 +1190,7 @@ export const PriceBoardScreen: React.FC = () => {
           ) : activeTab === 1 ? (
             // Market screener tab
             isMarketLoading ? (
-              <View className="flex-1 items-center justify-center">
+              <View className="flex-1 items-center justify-center" style={{ paddingBottom: listPaddingBottom }}>
                 <ActivityIndicator size="large" color={Primary[400]} />
                 <Text className="mt-4" style={{ color: colors.textMuted }}>{strings.common.loading}</Text>
               </View>
@@ -1034,7 +1202,7 @@ export const PriceBoardScreen: React.FC = () => {
                 keyExtractor={item => item}
                 className="flex-1"
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ paddingBottom: 100 }}
+                contentContainerStyle={{ paddingBottom: listPaddingBottom }}
                 initialNumToRender={15}
                 maxToRenderPerBatch={15}
                 updateCellsBatchingPeriod={50}
@@ -1050,7 +1218,7 @@ export const PriceBoardScreen: React.FC = () => {
             // Tổng quan
             <ScrollView
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: 100 }}
+              contentContainerStyle={{ paddingBottom: listPaddingBottom }}
               className="flex-1"
               nestedScrollEnabled={true}
             >
@@ -1059,41 +1227,20 @@ export const PriceBoardScreen: React.FC = () => {
               <OrderMatchingModule />
             </ScrollView>
           ) : activeTab === 3 ? (
-            // Tin tức - coming soon
-            <View className="flex-1 items-center justify-center px-6">
-              <Svg width={64} height={64} viewBox="0 0 24 24" fill="none" style={{ marginBottom: 16 }}>
-                <Path
-                  d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V6h16v12zM6 10h12v2H6zm0 4h8v2H6z"
-                  fill="rgba(156,163,175,0.35)"
-                />
-              </Svg>
-              <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginBottom: 8 }}>{strings.priceBoard.newsTitle}</Text>
-              <Text style={{ color: colors.textMuted, fontSize: 14, textAlign: 'center' }}>Tính năng đang được phát triển, sắp ra mắt</Text>
-            </View>
-          ) : activeTab === 4 ? (
             // Biểu đồ
             <ScrollView
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: 100 }}
+              contentContainerStyle={{ paddingBottom: listPaddingBottom }}
               className="flex-1"
               nestedScrollEnabled={true}
             >
               <VNStockChartModule />
               <GlobalStockChartModule />
             </ScrollView>
-          ) : (
-            // Phân tích - coming soon
-            <View className="flex-1 items-center justify-center px-6">
-              <Svg width={64} height={64} viewBox="0 0 24 24" fill="none" style={{ marginBottom: 16 }}>
-                <Path
-                  d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"
-                  fill="rgba(156,163,175,0.35)"
-                />
-              </Svg>
-              <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginBottom: 8 }}>{strings.priceBoard.analysisTitle}</Text>
-              <Text style={{ color: colors.textMuted, fontSize: 14, textAlign: 'center' }}>Tính năng đang được phát triển, sắp ra mắt</Text>
-            </View>
-          )}
+          ) : activeTab === 4 ? (
+            // Tin tức
+            <NewsModule onNewsPress={(article) => navigation.navigate('NewsDetail', { newsId: article.id })} />
+          ) : null}
         </LinearGradient>
 
         {/* Watchlist Picker Modal */}
@@ -1124,7 +1271,7 @@ export const PriceBoardScreen: React.FC = () => {
                   className="mx-4 mb-3 rounded-xl overflow-hidden"
                 >
                   <LinearGradient
-                    colors={['#16a34a', '#14b8a6']}
+                    colors={[Primary[600], '#14b8a6']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     className="flex-row items-center px-4 py-3"
@@ -1132,7 +1279,7 @@ export const PriceBoardScreen: React.FC = () => {
                     <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" style={{ marginRight: 8 }}>
                       <Path
                         d="M12 5v14m-7-7h14"
-                        stroke="#ffffff"
+                        stroke={Neutral.white}
                         strokeWidth="2.5"
                         strokeLinecap="round"
                       />
@@ -1226,13 +1373,13 @@ export const PriceBoardScreen: React.FC = () => {
                     disabled={!newWatchlistName.trim() || isCreating}
                   >
                     <LinearGradient
-                      colors={newWatchlistName.trim() && !isCreating ? ['#16a34a', '#14b8a6'] : ['#374151', '#4b5563']}
+                      colors={newWatchlistName.trim() && !isCreating ? [Primary[600], '#14b8a6'] : [Neutral.gray700, Neutral.gray600]}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       className="py-3.5"
                     >
                       {isCreating ? (
-                        <ActivityIndicator size="small" color="#ffffff" />
+                        <ActivityIndicator size="small" color={Neutral.white} />
                       ) : (
                         <Text className="text-white text-center font-semibold text-[15px]">Tạo</Text>
                       )}
@@ -1274,7 +1421,7 @@ export const PriceBoardScreen: React.FC = () => {
                     <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
                       <Path
                         d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
-                        fill="#ef4444"
+                        fill={Semantic.danger}
                       />
                     </Svg>
                   </View>
@@ -1296,19 +1443,19 @@ export const PriceBoardScreen: React.FC = () => {
                   style={{ borderRadius: 12, overflow: 'hidden' }}
                 >
                   <LinearGradient
-                    colors={['#dc2626', '#ef4444']}
+                    colors={['#dc2626', Semantic.danger]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     style={{ paddingVertical: 13, alignItems: 'center' }}
                   >
-                    <Text style={{ color: '#ffffff', fontSize: 15, fontWeight: '600' }}>Đã hiểu</Text>
+                    <Text style={{ color: Neutral.white, fontSize: 15, fontWeight: '600' }}>Đã hiểu</Text>
                   </LinearGradient>
                 </TouchableOpacity>
               </View>
             </TouchableOpacity>
           </TouchableOpacity>
         </Modal>
-      </SafeAreaView>
+      </View>
     </>
   );
 };

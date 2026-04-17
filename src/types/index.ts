@@ -40,15 +40,10 @@ export type RootStackParamList = {
     };
   };
   NewsDetail: {
-    newsItem: {
-      id: string;
-      time: string;
-      title: string;
-      imageUrl?: string;
-      content?: string;
-      source?: string;
-      category?: string;
-    };
+    newsId: number;
+  };
+  Policy: {
+    type: 'privacy' | 'terms' | 'security';
   };
 };
 
@@ -62,15 +57,4 @@ export type MainTabParamList = {
   AI: undefined;
   GroupHub: undefined;
   Dashboard: undefined;
-  NewsDetail: {
-    newsItem: {
-      id: string;
-      time: string;
-      title: string;
-      imageUrl?: string;
-      content?: string;
-      source?: string;
-      category?: string;
-    };
-  };
 };

@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { View } from 'react-native';
+import { darkColors } from '@/constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { vi } from '@/i18n/vi';
 import { en } from '@/i18n/en';
@@ -24,6 +26,7 @@ interface LanguageProviderProps {
 
 export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) => {
   const [locale, setLocaleState] = useState<Locale>('vi');
+  const [isReady, setIsReady] = useState(false);
 
   // Load persisted preference on mount
   useEffect(() => {
@@ -31,13 +34,18 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
       if (stored === 'vi' || stored === 'en') {
         setLocaleState(stored);
       }
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => {
+      setIsReady(true);
+    });
   }, []);
 
   const setLocale = (next: Locale) => {
     setLocaleState(next);
     AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, next).catch(() => {});
   };
+
+  // Don't render children until locale is resolved so tab labels never jump
+  if (!isReady) return <View style={{ flex: 1, backgroundColor: darkColors.bgScreen }} />;
 
   return (
     <LanguageContext.Provider value={{ locale, strings: locales[locale], setLocale }}>

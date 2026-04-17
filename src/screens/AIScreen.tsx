@@ -15,10 +15,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   Animated,
+  Keyboard,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHeaderInsets } from '@/hooks/useHeaderInsets';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
@@ -27,6 +29,7 @@ import type { LocalMessage, ChatSessionListItem } from '@/types/chat';
 import type { RootStackParamList } from '@/types';
 import { useTheme } from '@/context/ThemeContext';
 import { useLanguage } from '@/context';
+import { Semantic } from '@/constants';
 
 // ─── Typing Indicator ────────────────────────────────────────────────────────
 
@@ -53,12 +56,12 @@ const TypingIndicator: React.FC = () => {
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 }}>
       <View style={{
         width: 32, height: 32, borderRadius: 16,
-        backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: '#7c3aed44',
+        backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: '#ef444433',
         alignItems: 'center', justifyContent: 'center', marginRight: 10,
       }}>
         <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-          <Path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" fill="#7c3aed" opacity="0.3" />
-          <Path d="M9 9h2v2H9V9zm4 0h2v2h-2V9zm-2 4h2v2h-2v-2z" fill="#a78bfa" />
+          <Path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" fill={Semantic.danger} opacity="0.3" />
+          <Path d="M9 9h2v2H9V9zm4 0h2v2h-2V9zm-2 4h2v2h-2v-2z" fill="#fca5a5" />
         </Svg>
       </View>
       <View style={{
@@ -70,7 +73,7 @@ const TypingIndicator: React.FC = () => {
         {dots.map((anim, i) => (
           <Animated.View key={i} style={{
             width: 7, height: 7, borderRadius: 3.5,
-            backgroundColor: '#a78bfa',
+            backgroundColor: '#f87171',
             opacity: anim,
             transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [0, -4] }) }],
           }} />
@@ -80,7 +83,152 @@ const TypingIndicator: React.FC = () => {
   );
 };
 
+// ─── HTML Renderer ───────────────────────────────────────────────────────────
+
+/**
+ * Lightweight HTML-to-RN renderer for AI responses.
+ * Handles: h2, h3, h4, p, strong, em, ul, ol, li, br, and strips unknown tags.
+ */
+const RenderHtml: React.FC<{ html: string; textColor: string }> = ({ html, textColor }) => {
+  // Split HTML into block-level segments separated by block tags
+  const blocks = React.useMemo(() => {
+    // Normalise line breaks
+    let src = html.replace(/\r\n/g, '\n').replace(/<br\s*\/?>/gi, '\n');
+
+    // Extract block-level elements in order
+    const result: Array<{ type: string; content: string }> = [];
+    // Split on block-level open tags while keeping the delimiter
+    const blockRe = /<(h[1-6]|p|ul|ol|li)(\s[^>]*)?>([\s\S]*?)<\/\1>/gi;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+
+    while ((match = blockRe.exec(src)) !== null) {
+      // Text before this block
+      const before = src.slice(lastIndex, match.index).replace(/<[^>]+>/g, '').trim();
+      if (before) result.push({ type: 'p', content: before });
+
+      result.push({ type: match[1].toLowerCase(), content: match[3] });
+      lastIndex = match.index + match[0].length;
+    }
+
+    // Remaining inline text
+    const after = src.slice(lastIndex).replace(/<[^>]+>/g, '').trim();
+    if (after) result.push({ type: 'p', content: after });
+
+    // If nothing matched (plain text response), treat as single paragraph
+    if (result.length === 0) {
+      result.push({ type: 'p', content: src.replace(/<[^>]+>/g, '') });
+    }
+
+    return result;
+  }, [html]);
+
+  /** Render inline formatting: <strong>, <em> inside a text block */
+  const renderInline = (raw: string, baseColor: string, baseFontSize = 14.5): React.ReactNode[] => {
+    const parts: React.ReactNode[] = [];
+    // Match <strong>…</strong> or <em>…</em>
+    const inlineRe = /<(strong|em|b|i)(\s[^>]*)?>([\s\S]*?)<\/\1>/gi;
+    let cursor = 0;
+    let m: RegExpExecArray | null;
+
+    while ((m = inlineRe.exec(raw)) !== null) {
+      if (m.index > cursor) {
+        const plain = raw.slice(cursor, m.index).replace(/<[^>]+>/g, '');
+        if (plain) parts.push(<Text key={cursor} style={{ color: baseColor, fontSize: baseFontSize }}>{plain}</Text>);
+      }
+      const tag = m[1].toLowerCase();
+      const innerText = m[3].replace(/<[^>]+>/g, '');
+      parts.push(
+        <Text key={m.index} style={{
+          color: baseColor,
+          fontSize: baseFontSize,
+          fontWeight: (tag === 'strong' || tag === 'b') ? '700' : '400',
+          fontStyle: (tag === 'em' || tag === 'i') ? 'italic' : 'normal',
+        }}>{innerText}</Text>
+      );
+      cursor = m.index + m[0].length;
+    }
+
+    const tail = raw.slice(cursor).replace(/<[^>]+>/g, '');
+    if (tail) parts.push(<Text key={cursor + 1} style={{ color: baseColor, fontSize: baseFontSize }}>{tail}</Text>);
+
+    return parts;
+  };
+
+  return (
+    <View style={{ gap: 4 }}>
+      {blocks.map((block, idx) => {
+        const tag = block.type;
+        const inner = block.content.trim();
+
+        if (tag === 'h2') {
+          return (
+            <Text key={idx} style={{ color: textColor, fontSize: 16, fontWeight: '700', marginTop: idx > 0 ? 8 : 0, lineHeight: 24 }}>
+              {inner.replace(/<[^>]+>/g, '')}
+            </Text>
+          );
+        }
+        if (tag === 'h3') {
+          return (
+            <Text key={idx} style={{ color: textColor, fontSize: 15, fontWeight: '700', marginTop: idx > 0 ? 6 : 0, lineHeight: 22 }}>
+              {inner.replace(/<[^>]+>/g, '')}
+            </Text>
+          );
+        }
+        if (tag === 'h4') {
+          return (
+            <Text key={idx} style={{ color: textColor, fontSize: 14, fontWeight: '700', marginTop: idx > 0 ? 4 : 0, lineHeight: 20 }}>
+              {inner.replace(/<[^>]+>/g, '')}
+            </Text>
+          );
+        }
+        if (tag === 'li') {
+          return (
+            <View key={idx} style={{ flexDirection: 'row', marginTop: 2 }}>
+              <Text style={{ color: '#f87171', fontSize: 14.5, marginRight: 6, lineHeight: 22 }}>•</Text>
+              <Text style={{ color: textColor, fontSize: 14.5, lineHeight: 22, flex: 1 }}>
+                {renderInline(inner, textColor)}
+              </Text>
+            </View>
+          );
+        }
+        if (tag === 'ul' || tag === 'ol') {
+          // Parse inner <li> items
+          const liRe = /<li(\s[^>]*)?>([\s\S]*?)<\/li>/gi;
+          const items: React.ReactNode[] = [];
+          let liMatch: RegExpExecArray | null;
+          let liIdx = 0;
+          while ((liMatch = liRe.exec(inner)) !== null) {
+            const liContent = liMatch[2].trim();
+            items.push(
+              <View key={liIdx++} style={{ flexDirection: 'row', marginTop: 2 }}>
+                <Text style={{ color: '#f87171', fontSize: 14.5, marginRight: 6, lineHeight: 22 }}>
+                  {tag === 'ol' ? `${liIdx}.` : '•'}
+                </Text>
+                <Text style={{ color: textColor, fontSize: 14.5, lineHeight: 22, flex: 1 }}>
+                  {renderInline(liContent, textColor)}
+                </Text>
+              </View>
+            );
+          }
+          return <View key={idx} style={{ marginTop: 4, gap: 2 }}>{items}</View>;
+        }
+        // Default: paragraph
+        if (!inner) return null;
+        return (
+          <Text key={idx} style={{ color: textColor, fontSize: 14.5, lineHeight: 22 }}>
+            {renderInline(inner, textColor)}
+          </Text>
+        );
+      })}
+    </View>
+  );
+};
+
 // ─── Message Bubble ──────────────────────────────────────────────────────────
+
+/** Detect if a string contains HTML tags */
+const containsHtml = (s: string) => /<[a-z][\s\S]*>/i.test(s);
 
 const MessageBubble: React.FC<{ msg: LocalMessage }> = ({ msg }) => {
   const isUser = msg.role === 'user';
@@ -91,7 +239,7 @@ const MessageBubble: React.FC<{ msg: LocalMessage }> = ({ msg }) => {
     return (
       <View style={{ paddingHorizontal: 16, paddingVertical: 5, alignItems: 'flex-end' }}>
         <LinearGradient
-          colors={['#7c3aed', '#ec4899']}
+          colors={[Semantic.danger, '#dc2626']}
           start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
           style={{ borderRadius: 18, borderBottomRightRadius: 4, maxWidth: '78%', paddingHorizontal: 14, paddingVertical: 10 }}
         >
@@ -102,25 +250,31 @@ const MessageBubble: React.FC<{ msg: LocalMessage }> = ({ msg }) => {
     );
   }
 
+  const isHtml = containsHtml(msg.content);
+
   return (
     <View style={{ paddingHorizontal: 16, paddingVertical: 5, flexDirection: 'row', alignItems: 'flex-end' }}>
       <View style={{
         width: 32, height: 32, borderRadius: 16,
-        backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: '#7c3aed44',
+        backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: '#ef444433',
         alignItems: 'center', justifyContent: 'center', marginRight: 10, flexShrink: 0, marginBottom: 20,
       }}>
         <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-          <Path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" fill="#7c3aed" opacity="0.3" />
-          <Path d="M9 9h2v2H9V9zm4 0h2v2h-2V9zm-2 4h2v2h-2v-2z" fill="#a78bfa" />
+          <Path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" fill={Semantic.danger} opacity="0.3" />
+          <Path d="M9 9h2v2H9V9zm4 0h2v2h-2V9zm-2 4h2v2h-2v-2z" fill="#fca5a5" />
         </Svg>
       </View>
-      <View style={{ maxWidth: '78%' }}>
+      <View style={{ maxWidth: '84%' }}>
         <View style={{
           backgroundColor: colors.bgElevated, borderRadius: 18, borderTopLeftRadius: 4,
-          paddingHorizontal: 14, paddingVertical: 10,
+          paddingHorizontal: 14, paddingVertical: 12,
           borderWidth: 1, borderColor: colors.borderFaint,
         }}>
-          <Text style={{ color: colors.textSecondary, fontSize: 14.5, lineHeight: 22 }}>{msg.content}</Text>
+          {isHtml ? (
+            <RenderHtml html={msg.content} textColor={colors.textSecondary} />
+          ) : (
+            <Text style={{ color: colors.textSecondary, fontSize: 14.5, lineHeight: 22 }}>{msg.content}</Text>
+          )}
         </View>
         <Text style={{ color: colors.textDisabled, fontSize: 11, marginTop: 4, marginLeft: 2 }}>{time}</Text>
       </View>
@@ -136,12 +290,12 @@ const WelcomeCard: React.FC<{ onSelect: (q: string) => void }> = ({ onSelect }) 
   return (
     <View style={{ paddingHorizontal: 20, paddingTop: 32, alignItems: 'center' }}>
       <LinearGradient
-        colors={['#7c3aed22', '#ec489911']}
+        colors={['rgba(239,68,68,0.13)', 'rgba(220,38,38,0.07)']}
         style={{ width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}
       >
         <Svg width={36} height={36} viewBox="0 0 24 24" fill="none">
-          <Path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" fill="#7c3aed" opacity="0.4" />
-          <Path d="M8 10h8M8 14h5" stroke="#a78bfa" strokeWidth="1.5" strokeLinecap="round" />
+          <Path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" fill={Semantic.danger} opacity="0.4" />
+          <Path d="M8 10h8M8 14h5" stroke="#fca5a5" strokeWidth="1.5" strokeLinecap="round" />
         </Svg>
       </LinearGradient>
       <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginBottom: 6 }}>{strings.ai.welcomeTitle}</Text>
@@ -156,11 +310,11 @@ const WelcomeCard: React.FC<{ onSelect: (q: string) => void }> = ({ onSelect }) 
             style={{
               backgroundColor: colors.bgElevated, borderRadius: 12,
               paddingHorizontal: 16, paddingVertical: 12,
-              borderWidth: 1, borderColor: 'rgba(124,58,237,0.25)',
+              borderWidth: 1, borderColor: 'rgba(239,68,68,0.25)',
               flexDirection: 'row', alignItems: 'center',
             }}
           >
-            <Text style={{ color: '#a78bfa', fontSize: 13, marginRight: 8 }}>✦</Text>
+            <Text style={{ color: '#f87171', fontSize: 13, marginRight: 8 }}>✦</Text>
             <Text style={{ color: colors.textSecondary, fontSize: 14, flex: 1 }}>{q}</Text>
             <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
               <Path d="M9 18l6-6-6-6" stroke={colors.iconMuted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -177,14 +331,10 @@ const WelcomeCard: React.FC<{ onSelect: (q: string) => void }> = ({ onSelect }) 
 export const AIScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
+  const headerTop = useHeaderInsets();
   const tabBarHeight = useBottomTabBarHeight();
   const { colors } = useTheme();
   const { strings } = useLanguage();
-  const composerBottomOffset = 12 + insets.bottom;
-  const bottomNavigationOffset = Math.max(
-    tabBarHeight,
-    (Platform.OS === 'ios' ? 92 : 80) + insets.bottom,
-  );
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [sessions, setSessions] = useState<ChatSessionListItem[]>([]);
   const [messages, setMessages] = useState<LocalMessage[]>([]);
@@ -371,7 +521,6 @@ export const AIScreen: React.FC = () => {
         const without = prev.filter(m => m.id !== tempId);
         return [...without, fallbackAiMsg];
       });
-      setErrorMessage(e instanceof Error ? e.message : strings.ai.cannotSend);
     } finally {
       setIsSending(false);
     }
@@ -385,6 +534,18 @@ export const AIScreen: React.FC = () => {
     ? strings.ai.newChat
     : sessions.find((s) => s.id === sessionId)?.title || 'AI Assistant';
 
+  // useBottomTabBarHeight() returns the full rendered height of the custom tab bar,
+  // which already includes its own paddingBottom (insets.bottom + 8). Do NOT add
+  // insets.bottom again — that would push the input bar up by ~24dp on gesture-nav devices.
+  const safeTabOffset = tabBarHeight;
+
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', () => setIsKeyboardOpen(true));
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => setIsKeyboardOpen(false));
+    return () => { showSub.remove(); hideSub.remove(); };
+  }, []);
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgScreen }}>
       <StatusBar barStyle={colors.statusBarStyle} backgroundColor={colors.statusBarBg} translucent={false} />
@@ -394,7 +555,7 @@ export const AIScreen: React.FC = () => {
         colors={colors.gradientHeader}
         style={{
           flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-          paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14,
+          paddingHorizontal: 20, paddingTop: headerTop, paddingBottom: 14,
           borderBottomWidth: 1, borderBottomColor: colors.borderFaint,
         }}>
         {/* Left: avatar + title */}
@@ -403,7 +564,7 @@ export const AIScreen: React.FC = () => {
           style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 12 }}
         >
           <LinearGradient
-            colors={['#7c3aed', '#ec4899']}
+          colors={[Semantic.danger, '#dc2626']}
             style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginRight: 10 }}
           >
             <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
@@ -429,71 +590,72 @@ export const AIScreen: React.FC = () => {
         <TouchableOpacity
           onPress={handleNewChat}
           style={{
-            backgroundColor: 'rgba(124,58,237,0.15)',
+            backgroundColor: 'rgba(239,68,68,0.15)',
             borderRadius: 10, padding: 9,
-            borderWidth: 1, borderColor: 'rgba(124,58,237,0.3)',
+            borderWidth: 1, borderColor: 'rgba(239,68,68,0.3)',
           }}
         >
           <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-            <Path d="M12 5v14m-7-7h14" stroke="#a78bfa" strokeWidth="2.2" strokeLinecap="round" />
+            <Path d="M12 5v14m-7-7h14" stroke="#f87171" strokeWidth="2.2" strokeLinecap="round" />
           </Svg>
         </TouchableOpacity>
       </LinearGradient>
 
-      {/* ── Messages ── */}
-      {errorMessage && (
-        <View style={{
-          marginHorizontal: 12,
-          marginTop: 10,
-          borderRadius: 10,
-          borderWidth: 1,
-          borderColor: 'rgba(239,68,68,0.35)',
-          backgroundColor: 'rgba(127,29,29,0.2)',
-          paddingHorizontal: 12,
-          paddingVertical: 10,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-        }}>
-          <Text style={{ color: '#fecaca', fontSize: 12, flex: 1 }}>{errorMessage}</Text>
-          <TouchableOpacity onPress={handleRefreshSessions}>
-            <Text style={{ color: '#fca5a5', fontSize: 12, fontWeight: '700' }}>{strings.common.retry}</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {isLoading ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator size="large" color="#7c3aed" />
-          <Text style={{ color: colors.textMuted, marginTop: 12, fontSize: 14 }}>{strings.common.loading}</Text>
-        </View>
-      ) : (
-        <FlatList
-          ref={flatListRef}
-          style={{ flex: 1 }}
-          data={messages}
-          keyExtractor={item => String(item.id)}
-          renderItem={renderItem}
-          contentContainerStyle={{ paddingTop: 12, paddingBottom: 8, flexGrow: 1 }}
-          ListEmptyComponent={<WelcomeCard onSelect={q => handleSend(q)} />}
-          ListFooterComponent={isSending ? <TypingIndicator /> : null}
-          showsVerticalScrollIndicator={false}
-          onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
-          onRefresh={handleRefreshSessions}
-          refreshing={isRefreshing}
-        />
-      )}
-
-      {/* ── Input Bar ── */}
+      {/* ── Messages + Input (wrapped together so KAV pushes both up) ── */}
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
-        style={{ marginBottom: bottomNavigationOffset }}
       >
+        {errorMessage && (
+          <View style={{
+            marginHorizontal: 12,
+            marginTop: 10,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: 'rgba(239,68,68,0.35)',
+            backgroundColor: 'rgba(127,29,29,0.2)',
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+          }}>
+            <Text style={{ color: '#fecaca', fontSize: 12, flex: 1 }}>{errorMessage}</Text>
+            <TouchableOpacity onPress={handleRefreshSessions}>
+              <Text style={{ color: '#fca5a5', fontSize: 12, fontWeight: '700' }}>{strings.common.retry}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {isLoading ? (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            <ActivityIndicator size="large" color={Semantic.danger} />
+            <Text style={{ color: colors.textMuted, marginTop: 12, fontSize: 14 }}>{strings.common.loading}</Text>
+          </View>
+        ) : (
+          <FlatList
+            ref={flatListRef}
+            style={{ flex: 1 }}
+            data={messages}
+            keyExtractor={item => String(item.id)}
+            renderItem={renderItem}
+            contentContainerStyle={{ paddingTop: 12, paddingBottom: 8, flexGrow: 1 }}
+            ListEmptyComponent={<WelcomeCard onSelect={q => handleSend(q)} />}
+            ListFooterComponent={isSending ? <TypingIndicator /> : null}
+            showsVerticalScrollIndicator={false}
+            onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
+            onRefresh={handleRefreshSessions}
+            refreshing={isRefreshing}
+          />
+        )}
+
+        {/* ── Input Bar ── */}
         <View style={{
           flexDirection: 'row', alignItems: 'flex-end',
-          paddingHorizontal: 12, paddingTop: 10, paddingBottom: composerBottomOffset,
+          paddingHorizontal: 12, paddingTop: 10,
+          paddingBottom: 12,
           borderTopWidth: 1, borderTopColor: colors.borderFaint,
           backgroundColor: colors.bgScreen,
           gap: 8,
@@ -503,7 +665,7 @@ export const AIScreen: React.FC = () => {
             backgroundColor: colors.bgElevated,
             borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10,
             borderWidth: 1,
-            borderColor: inputText.length > 0 ? 'rgba(124,58,237,0.5)' : colors.borderSubtle,
+            borderColor: inputText.length > 0 ? 'rgba(239,68,68,0.5)' : colors.borderSubtle,
             minHeight: 44, maxHeight: 120,
             justifyContent: 'center',
           }}>
@@ -526,7 +688,7 @@ export const AIScreen: React.FC = () => {
             style={{ width: 44, height: 44, borderRadius: 22, overflow: 'hidden' }}
           >
             <LinearGradient
-              colors={inputText.trim() && !isSending ? ['#7c3aed', '#ec4899'] : [colors.bgElevated, colors.bgElevated]}
+              colors={inputText.trim() && !isSending ? [Semantic.danger, '#dc2626'] : [colors.bgElevated, colors.bgElevated]}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
               style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}
             >
@@ -539,6 +701,9 @@ export const AIScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+
+      {/* Spacer to offset the absolute-positioned tab bar — only visible when keyboard is closed */}
+      <View style={{ height: isKeyboardOpen ? 0 : safeTabOffset, backgroundColor: colors.bgScreen }} />
 
     </View>
   );

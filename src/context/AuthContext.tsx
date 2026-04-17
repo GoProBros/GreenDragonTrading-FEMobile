@@ -5,15 +5,16 @@
 
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
-import authService from '../services/authService';
-import apiService from '../services/api';
-import { UserDto, LoginRequest, RegisterRequest } from '../types/auth';
+import authService from '@/services/authService';
+import apiService from '@/services/api';
+import { UserDto, LoginRequest, RegisterRequest } from '@/types/auth';
 
 interface AuthContextType {
   isAuthenticated: boolean;
   user: UserDto | null;
   isLoading: boolean;
   login: (credentials: LoginRequest) => Promise<{ success: boolean; message: string; validationErrors?: Record<string, string[]> }>;
+  loginWithGoogle: (idToken: string) => Promise<{ success: boolean; message: string }>;
   register: (data: RegisterRequest) => Promise<{ success: boolean; message: string; validationErrors?: Record<string, string[]> }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -107,6 +108,26 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  const loginWithGoogle = async (idToken: string): Promise<{ success: boolean; message: string }> => {
+    try {
+      setIsLoading(true);
+      const response = await authService.loginWithGoogle(idToken);
+
+      if (response.isSuccess && response.data) {
+        setUser(response.data.user);
+        setIsAuthenticated(true);
+        return { success: true, message: response.message || 'Đăng nhập thành công' };
+      } else {
+        return { success: false, message: response.message || 'Đăng nhập Google thất bại' };
+      }
+    } catch (error: any) {
+      console.error('Google login failed:', error);
+      return { success: false, message: error.message || 'Đã xảy ra lỗi khi đăng nhập Google' };
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const register = async (data: RegisterRequest): Promise<{ success: boolean; message: string; validationErrors?: Record<string, string[]> }> => {
     try {
       setIsLoading(true);
@@ -170,7 +191,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         isAuthenticated, 
         user, 
         isLoading, 
-        login, 
+        login,
+        loginWithGoogle,
         register, 
         logout, 
         refreshUser 

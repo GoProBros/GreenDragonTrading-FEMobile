@@ -8,12 +8,12 @@ import {
   View,
   Text,
   StatusBar,
-  SafeAreaView,
   FlatList,
   TouchableOpacity,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Neutral, Stock, Primary } from '@/constants';
+import { Neutral, Stock, Primary, darkColors } from '@/constants';
 import Svg, { Path, Circle } from 'react-native-svg';
 
 interface Notification {
@@ -134,11 +134,11 @@ export const NotificationScreen: React.FC = () => {
 
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" translucent={false} />
-      <SafeAreaView className="flex-1 bg-[#0d0d0d]">
+      <StatusBar barStyle="light-content" backgroundColor={darkColors.bgScreen} translucent={false} />
+      <SafeAreaView className="flex-1" style={{ backgroundColor: darkColors.bgScreen }}>
         <LinearGradient
-          colors={['#0d0d0d', '#1a1a1a']}
-          className="flex-1"
+          colors={[darkColors.bgScreen, darkColors.bgCardAlt]}
+          style={{ flex: 1 }}
         >
           {/* Header */}
           <View className="flex-row items-center justify-between px-4 py-3 border-b border-white/[0.05]">
@@ -159,6 +159,7 @@ export const NotificationScreen: React.FC = () => {
             renderItem={renderNotification}
             keyExtractor={item => item.id}
             showsVerticalScrollIndicator={false}
+            style={{ flex: 1 }}
             contentContainerStyle={{ paddingBottom: 20 }}
           />
         </LinearGradient>

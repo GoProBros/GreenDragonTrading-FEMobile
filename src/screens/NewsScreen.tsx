@@ -8,27 +8,29 @@ import {
   View,
   Text,
   StatusBar,
-  SafeAreaView,
   TouchableOpacity,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import Svg, { Path } from 'react-native-svg';
 import { NewsModule } from '@/components/modules/NewsModule';
+import { Neutral, darkColors } from '@/constants';
+import type { NewsArticleDto } from '@/types/news';
 
 export const NewsScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<any>>();
 
-  const handleNewsPress = (newsItem: any) => {
-    navigation.navigate('NewsDetail', { newsItem });
+  const handleNewsPress = (article: NewsArticleDto) => {
+    navigation.navigate('NewsDetail', { newsId: article.id });
   };
 
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" translucent={false} />
-      <SafeAreaView className="flex-1 bg-[#0d0d0d]">
-        <LinearGradient colors={['#0d0d0d', '#1a1a1a']} className="flex-1">
+      <StatusBar barStyle="light-content" backgroundColor={darkColors.bgScreen} translucent={false} />
+      <SafeAreaView className="flex-1" style={{ backgroundColor: darkColors.bgScreen }}>
+        <LinearGradient colors={[darkColors.bgScreen, darkColors.bgCardAlt]} className="flex-1">
           {/* Header */}
           <View className="flex-row items-center justify-between px-4 py-3 border-b border-white/[0.05]">
             <TouchableOpacity
@@ -38,7 +40,7 @@ export const NewsScreen: React.FC = () => {
               <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
                 <Path
                   d="M15 18l-6-6 6-6"
-                  stroke="#ffffff"
+                  stroke={Neutral.white}
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"

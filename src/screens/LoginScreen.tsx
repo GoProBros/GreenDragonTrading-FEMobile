@@ -19,12 +19,12 @@ import {
   Easing,
   ImageBackground,
   Image,
+  Modal,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import MaskedView from '@react-native-masked-view/masked-view';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { AuthStackParamList } from '@/types';
-import { Spacing, Typography, BorderRadius, Primary } from '@/constants';
+import { Spacing, Typography, BorderRadius, Primary, Neutral, Semantic, darkColors } from '@/constants';
 import { useAuth } from '@/context/AuthContext';
 import { validateLoginForm, parseBackendValidationErrors } from '@/utils/validation';
 import authService from '@/services/authService';
@@ -75,6 +75,97 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Forgot password state
+  const [forgotVisible, setForgotVisible] = useState(false);
+  const [forgotStep, setForgotStep] = useState<1 | 2>(1);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotNewPass, setForgotNewPass] = useState('');
+  const [forgotConfirmPass, setForgotConfirmPass] = useState('');
+  const [forgotShowPass, setForgotShowPass] = useState(false);
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotErrors, setForgotErrors] = useState<Record<string, string>>({});
+  const [forgotSuccess, setForgotSuccess] = useState('');
+
+  const openForgot = () => {
+    setForgotStep(1);
+    setForgotEmail(email); // Pre-fill with login email
+    setForgotOtp('');
+    setForgotNewPass('');
+    setForgotConfirmPass('');
+    setForgotErrors({});
+    setForgotSuccess('');
+    setForgotVisible(true);
+  };
+
+  const handleSendOtp = async () => {
+    setForgotErrors({});
+    setForgotSuccess('');
+    if (!forgotEmail.trim()) {
+      setForgotErrors({ email: 'Vui lòng nhập email' });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(forgotEmail.trim())) {
+      setForgotErrors({ email: 'Email không hợp lệ' });
+      return;
+    }
+    setForgotLoading(true);
+    try {
+      const res = await authService.forgotPassword({ email: forgotEmail.trim() });
+      if (res.isSuccess) {
+        setForgotSuccess('Mã OTP đã được gửi đến email của bạn');
+        setForgotStep(2);
+      } else {
+        setForgotErrors({ general: res.message || 'Không thể gửi OTP, thử lại sau' });
+      }
+    } catch {
+      setForgotErrors({ general: 'Đã xảy ra lỗi, vui lòng thử lại' });
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    setForgotErrors({});
+    setForgotSuccess('');
+    const errs: Record<string, string> = {};
+    if (!forgotOtp.trim()) errs.otp = 'Vui lòng nhập mã OTP';
+    else if (forgotOtp.trim().length !== 6) errs.otp = 'Mã OTP phải có đúng 6 ký tự';
+    if (!forgotNewPass) errs.newPassword = 'Vui lòng nhập mật khẩu mới';
+    else if (forgotNewPass.length < 6) errs.newPassword = 'Mật khẩu phải có ít nhất 6 ký tự';
+    else if (!/[A-Z]/.test(forgotNewPass)) errs.newPassword = 'Mật khẩu phải có ít nhất 1 chữ hoa';
+    else if (!/[a-z]/.test(forgotNewPass)) errs.newPassword = 'Mật khẩu phải có ít nhất 1 chữ thường';
+    else if (!/[0-9]/.test(forgotNewPass)) errs.newPassword = 'Mật khẩu phải có ít nhất 1 chữ số';
+    if (forgotNewPass !== forgotConfirmPass) errs.confirmPassword = 'Mật khẩu xác nhận không khớp';
+    if (Object.keys(errs).length > 0) { setForgotErrors(errs); return; }
+    setForgotLoading(true);
+    try {
+      const res = await authService.resetPassword({
+        email: forgotEmail.trim(),
+        resetToken: forgotOtp.trim(),
+        newPassword: forgotNewPass,
+      });
+      if (res.isSuccess) {
+        setForgotSuccess('Đặt lại mật khẩu thành công! Hãy đăng nhập với mật khẩu mới.');
+        setTimeout(() => setForgotVisible(false), 2000);
+      } else {
+        if (res.validationErrors) {
+          const mapped: Record<string, string> = {};
+          for (const [k, v] of Object.entries(res.validationErrors)) {
+            mapped[k.toLowerCase()] = (v as string[]).join(', ');
+          }
+          setForgotErrors(mapped);
+        } else {
+          setForgotErrors({ general: res.message || 'Mã OTP không hợp lệ hoặc đã hết hạn' });
+        }
+      }
+    } catch {
+      setForgotErrors({ general: 'Đã xảy ra lỗi, vui lòng thử lại' });
+    } finally {
+      setForgotLoading(false);
+    }
+  };
 
   // Load saved credentials on mount
   useEffect(() => {
@@ -168,7 +259,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" />
+      <StatusBar barStyle="light-content" backgroundColor={darkColors.statusBarBg} />
       <View style={styles.container}>
         {/* Background Image with overlay */}
         <ImageBackground
@@ -194,7 +285,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
         <KeyboardAvoidingView
           style={styles.content}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView
             contentContainerStyle={styles.scrollContent}
@@ -211,23 +302,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
               {/* Header */}
               <View style={styles.header}>
-                <MaskedView
-                  maskElement={
-                    <Text style={[styles.title, { backgroundColor: 'transparent' }]}>
-                      Chào mừng trở lại
-                    </Text>
-                  }
-                >
-                  <LinearGradient
-                    colors={['#ffffff', Primary[400], Primary[500]]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                  >
-                    <Text style={[styles.title, { opacity: 0 }]}>
-                      Chào mừng trở lại
-                    </Text>
-                  </LinearGradient>
-                </MaskedView>
+                <Text style={[styles.title, { color: Primary[400] }]}>
+                  Chào mừng trở lại
+                </Text>
                 <Text style={styles.subtitle}>
                   Đăng nhập để theo dõi cập nhật tài chính hàng ngày
                 </Text>
@@ -325,7 +402,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
                     </View>
                     <Text style={styles.checkboxLabel}>Ghi nhớ đăng nhập</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity>
+                  <TouchableOpacity onPress={openForgot}>
                     <Text style={styles.forgotText}>Quên mật khẩu?</Text>
                   </TouchableOpacity>
                 </View>
@@ -354,21 +431,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
                 </TouchableOpacity>
               </View>
 
-              {/* Divider */}
-              <View style={styles.dividerContainer}>
-                <View style={styles.divider} />
-                <Text style={styles.dividerText}>HOẶC TIẾP TỤC VỚI</Text>
-                <View style={styles.divider} />
-              </View>
-
-              {/* Google Sign In */}
-              <TouchableOpacity style={styles.googleButton}>
-                <View style={styles.googleIconContainer}>
-                  <Text style={styles.googleG}>G</Text>
-                </View>
-                <Text style={styles.googleText}>Tài khoản Google</Text>
-              </TouchableOpacity>
-
               {/* Register Link */}
               <View style={styles.registerContainer}>
                 <Text style={styles.registerText}>Chưa có tài khoản? </Text>
@@ -380,6 +442,193 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
           </ScrollView>
         </KeyboardAvoidingView>
       </View>
+
+      {/* Forgot Password Modal */}
+      <Modal
+        visible={forgotVisible}
+        transparent={false}
+        animationType="slide"
+        onRequestClose={() => setForgotVisible(false)}
+      >
+        <View style={styles.fpContainer}>
+          <StatusBar barStyle="light-content" backgroundColor={darkColors.statusBarBg} />
+
+          {/* Header */}
+          <View style={styles.fpHeader}>
+            <TouchableOpacity
+              onPress={() => forgotStep === 2 ? setForgotStep(1) : setForgotVisible(false)}
+              style={styles.fpBackBtn}
+            >
+              <Text style={styles.fpBackText}>{forgotStep === 2 ? '← Quay lại' : '✕'}</Text>
+            </TouchableOpacity>
+            <View style={{ flex: 1 }} />
+          </View>
+
+          <ScrollView
+            contentContainerStyle={styles.fpScroll}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Icon */}
+            <View style={styles.fpIconWrap}>
+              <LinearGradient
+                colors={[Primary[700], Primary[500]]}
+                style={styles.fpIconGradient}
+              >
+                <Text style={styles.fpIcon}>{forgotStep === 1 ? '🔑' : '📩'}</Text>
+              </LinearGradient>
+            </View>
+
+            {/* Title */}
+            <Text style={styles.fpTitle}>
+              {forgotStep === 1 ? 'Quên mật khẩu?' : 'Nhập mã OTP'}
+            </Text>
+            <Text style={styles.fpSubtitle}>
+              {forgotStep === 1
+                ? 'Nhập email đăng ký để nhận mã OTP đặt lại mật khẩu'
+                : `Mã OTP đã được gửi đến\n${forgotEmail}`}
+            </Text>
+
+            {/* General Error */}
+            {forgotErrors.general ? (
+              <View style={styles.fpErrorBox}>
+                <Text style={styles.fpErrorText}>{forgotErrors.general}</Text>
+              </View>
+            ) : null}
+
+            {/* Success */}
+            {forgotSuccess ? (
+              <View style={styles.fpSuccessBox}>
+                <Text style={styles.fpSuccessText}>{forgotSuccess}</Text>
+              </View>
+            ) : null}
+
+            {/* Step 1: Email */}
+            {forgotStep === 1 && (
+              <View style={styles.fpForm}>
+                <Text style={styles.fpLabel}>EMAIL</Text>
+                <View style={[styles.fpInputWrap, forgotErrors.email && styles.fpInputError]}>
+                  <Text style={styles.fpInputIcon}>✉️</Text>
+                  <TextInput
+                    style={styles.fpInput}
+                    placeholder="Email đã đăng ký"
+                    placeholderTextColor="rgba(255,255,255,0.3)"
+                    value={forgotEmail}
+                    onChangeText={(t) => { setForgotEmail(t); setForgotErrors(p => ({ ...p, email: '' })); }}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoFocus
+                  />
+                </View>
+                {forgotErrors.email ? <Text style={styles.fpFieldError}>{forgotErrors.email}</Text> : null}
+
+                <TouchableOpacity
+                  style={styles.fpBtn}
+                  onPress={handleSendOtp}
+                  disabled={forgotLoading}
+                  activeOpacity={0.8}
+                >
+                  <LinearGradient
+                    colors={[Primary[600], '#14b8a6']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.fpBtnGradient}
+                  >
+                    {forgotLoading
+                      ? <Spinner />
+                      : <Text style={styles.fpBtnText}>Gửi mã OTP</Text>}
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* Step 2: OTP + New Password */}
+            {forgotStep === 2 && (
+              <View style={styles.fpForm}>
+                {/* OTP */}
+                <Text style={styles.fpLabel}>MÃ OTP</Text>
+                <View style={[styles.fpInputWrap, forgotErrors.otp && styles.fpInputError]}>
+                  <Text style={styles.fpInputIcon}>🔢</Text>
+                  <TextInput
+                    style={[styles.fpInput, styles.fpOtpInput]}
+                    placeholder="6 ký tự"
+                    placeholderTextColor="rgba(255,255,255,0.3)"
+                    value={forgotOtp}
+                    onChangeText={(t) => { setForgotOtp(t); setForgotErrors(p => ({ ...p, otp: '' })); }}
+                    keyboardType="default"
+                    autoCapitalize="characters"
+                    maxLength={6}
+                    autoFocus
+                  />
+                </View>
+                {forgotErrors.otp ? <Text style={styles.fpFieldError}>{forgotErrors.otp}</Text> : null}
+
+                {/* New Password */}
+                <Text style={[styles.fpLabel, { marginTop: 16 }]}>MẬT KHẨU MỚI</Text>
+                <View style={[styles.fpInputWrap, forgotErrors.newpassword && styles.fpInputError]}>
+                  <Text style={styles.fpInputIcon}>🔒</Text>
+                  <TextInput
+                    style={styles.fpInput}
+                    placeholder="Tối thiểu 6 ký tự, chữ hoa, thường, số"
+                    placeholderTextColor="rgba(255,255,255,0.3)"
+                    value={forgotNewPass}
+                    onChangeText={(t) => { setForgotNewPass(t); setForgotErrors(p => ({ ...p, newPassword: '' })); }}
+                    secureTextEntry={!forgotShowPass}
+                    autoCapitalize="none"
+                  />
+                  <TouchableOpacity onPress={() => setForgotShowPass(!forgotShowPass)} style={styles.fpEye}>
+                    <Text style={styles.fpEyeText}>{forgotShowPass ? '👁️' : '👁️‍🗨️'}</Text>
+                  </TouchableOpacity>
+                </View>
+                {forgotErrors.newPassword ? <Text style={styles.fpFieldError}>{forgotErrors.newPassword}</Text> : null}
+
+                {/* Confirm Password */}
+                <Text style={[styles.fpLabel, { marginTop: 16 }]}>XÁC NHẬN MẬT KHẨU</Text>
+                <View style={[styles.fpInputWrap, forgotErrors.confirmPassword && styles.fpInputError]}>
+                  <Text style={styles.fpInputIcon}>🔐</Text>
+                  <TextInput
+                    style={styles.fpInput}
+                    placeholder="Nhập lại mật khẩu mới"
+                    placeholderTextColor="rgba(255,255,255,0.3)"
+                    value={forgotConfirmPass}
+                    onChangeText={(t) => { setForgotConfirmPass(t); setForgotErrors(p => ({ ...p, confirmPassword: '' })); }}
+                    secureTextEntry={!forgotShowPass}
+                    autoCapitalize="none"
+                  />
+                </View>
+                {forgotErrors.confirmPassword ? <Text style={styles.fpFieldError}>{forgotErrors.confirmPassword}</Text> : null}
+
+                <TouchableOpacity
+                  style={styles.fpBtn}
+                  onPress={handleResetPassword}
+                  disabled={forgotLoading}
+                  activeOpacity={0.8}
+                >
+                  <LinearGradient
+                    colors={[Primary[600], '#14b8a6']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.fpBtnGradient}
+                  >
+                    {forgotLoading
+                      ? <Spinner />
+                      : <Text style={styles.fpBtnText}>Đặt lại mật khẩu</Text>}
+                  </LinearGradient>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.fpResendBtn}
+                  onPress={() => { setForgotStep(1); setForgotOtp(''); setForgotErrors({}); setForgotSuccess(''); }}
+                  disabled={forgotLoading}
+                >
+                  <Text style={styles.fpResendText}>Gửi lại mã OTP</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </ScrollView>
+        </View>
+      </Modal>
     </>
   );
 };
@@ -387,14 +636,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0d0d0d',
+    backgroundColor: darkColors.bgScreen,
   },
   backgroundImage: {
     ...StyleSheet.absoluteFillObject,
   },
   backgroundOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#000000',
+    backgroundColor: Neutral.black,
   },
   glowEffect: {
     position: 'absolute',
@@ -426,7 +675,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 32,
     fontWeight: '700',
-    color: '#ffffff',
+    color: Neutral.white,
     marginBottom: Spacing[2],
   },
   subtitle: {
@@ -468,7 +717,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    color: '#ffffff',
+    color: Neutral.white,
     fontSize: 14,
     height: '100%',
   },
@@ -507,7 +756,7 @@ const styles = StyleSheet.create({
     borderColor: Primary[600],
   },
   checkmark: {
-    color: '#ffffff',
+    color: Neutral.white,
     fontSize: 10,
     fontWeight: '700',
   },
@@ -546,12 +795,12 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 3,
     borderColor: 'rgba(255, 255, 255, 0.3)',
-    borderTopColor: '#ffffff',
+    borderTopColor: Neutral.white,
   },
   loginButtonText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#ffffff',
+    color: Neutral.white,
   },
   dividerContainer: {
     flexDirection: 'row',
@@ -587,7 +836,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#ffffff',
+    backgroundColor: Neutral.white,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: Spacing[3],
@@ -626,7 +875,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing[4],
   },
   errorText: {
-    color: '#ef4444',
+    color: Semantic.danger,
     fontSize: 13,
     textAlign: 'center',
   },
@@ -634,9 +883,178 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(239, 68, 68, 0.5)',
   },
   fieldErrorText: {
-    color: '#ef4444',
+    color: Semantic.danger,
     fontSize: 12,
     marginTop: Spacing[1],
     marginLeft: Spacing[2],
+  },
+  // Forgot Password Modal
+  fpContainer: {
+    flex: 1,
+    backgroundColor: darkColors.bgScreen,
+  },
+  fpHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing[5],
+    paddingTop: Platform.OS === 'ios' ? 56 : 36,
+    paddingBottom: Spacing[3],
+  },
+  fpBackBtn: {
+    paddingVertical: Spacing[2],
+    paddingRight: Spacing[4],
+  },
+  fpBackText: {
+    color: Primary[400],
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  fpScroll: {
+    flexGrow: 1,
+    paddingHorizontal: Spacing[6],
+    paddingTop: Spacing[4],
+    paddingBottom: 48,
+  },
+  fpIconWrap: {
+    alignItems: 'center',
+    marginBottom: Spacing[6],
+  },
+  fpIconGradient: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fpIcon: {
+    fontSize: 32,
+  },
+  fpTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: Neutral.white,
+    textAlign: 'center',
+    marginBottom: Spacing[2],
+  },
+  fpSubtitle: {
+    fontSize: 13,
+    color: 'rgba(156,163,175,1)',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: Spacing[6],
+  },
+  fpErrorBox: {
+    backgroundColor: 'rgba(239,68,68,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(239,68,68,0.3)',
+    borderRadius: 12,
+    padding: Spacing[4],
+    marginBottom: Spacing[4],
+  },
+  fpErrorText: {
+    color: Semantic.danger,
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  fpSuccessBox: {
+    backgroundColor: 'rgba(34,197,94,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(34,197,94,0.3)',
+    borderRadius: 12,
+    padding: Spacing[4],
+    marginBottom: Spacing[4],
+  },
+  fpSuccessText: {
+    color: Primary[400],
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  fpForm: {
+    width: '100%',
+  },
+  fpLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: 'rgba(16,185,129,0.8)',
+    marginBottom: Spacing[2],
+    letterSpacing: 1.5,
+  },
+  fpInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    borderRadius: 16,
+    paddingHorizontal: Spacing[4],
+    height: 56,
+  },
+  fpInputError: {
+    borderColor: 'rgba(239,68,68,0.5)',
+  },
+  fpInputIcon: {
+    fontSize: 18,
+    opacity: 0.5,
+    marginRight: Spacing[3],
+    width: 22,
+    textAlign: 'center',
+  },
+  fpInput: {
+    flex: 1,
+    color: Neutral.white,
+    fontSize: 14,
+    height: '100%',
+  },
+  fpOtpInput: {
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: 4,
+  },
+  fpEye: {
+    padding: Spacing[2],
+    width: 40,
+    alignItems: 'center',
+  },
+  fpEyeText: {
+    fontSize: 18,
+    opacity: 0.5,
+  },
+  fpFieldError: {
+    color: Semantic.danger,
+    fontSize: 12,
+    marginTop: Spacing[1],
+    marginLeft: Spacing[2],
+    marginBottom: Spacing[1],
+  },
+  fpBtn: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    marginTop: Spacing[5],
+    shadowColor: Primary[900],
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 10,
+  },
+  fpBtnGradient: {
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fpBtnText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Neutral.white,
+    letterSpacing: 0.5,
+  },
+  fpResendBtn: {
+    marginTop: Spacing[5],
+    alignItems: 'center',
+    paddingVertical: Spacing[3],
+  },
+  fpResendText: {
+    fontSize: 14,
+    color: Primary[400],
+    fontWeight: '600',
   },
 });

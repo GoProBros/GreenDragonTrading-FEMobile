@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { View, Dimensions } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { darkColors } from '@/constants';
 
 const { width } = Dimensions.get('window');
 
@@ -28,7 +29,7 @@ export const GlobalStockChartModule: React.FC = () => {
           width: 100%;
           height: 100%;
           overflow: hidden;
-          background-color: #0d0d0d;
+          background-color: ${darkColors.bgScreen};
         }
         #tradingview_widget {
           width: 100%;
@@ -49,13 +50,13 @@ export const GlobalStockChartModule: React.FC = () => {
           "theme": "dark",
           "style": "1",
           "locale": "vi_VN",
-          "toolbar_bg": "#0d0d0d",
+          "toolbar_bg": "${darkColors.bgScreen}",
           "enable_publishing": false,
           "hide_top_toolbar": false,
           "hide_legend": false,
           "save_image": false,
           "container_id": "tradingview_widget",
-          "backgroundColor": "#0d0d0d",
+          "backgroundColor": "${darkColors.bgScreen}",
           "gridColor": "rgba(255, 255, 255, 0.06)",
           "hide_side_toolbar": false,
           "allow_symbol_change": true,
@@ -76,7 +77,7 @@ export const GlobalStockChartModule: React.FC = () => {
     <View style={{ height: 450 }}>
       <WebView
         source={{ html: htmlContent }}
-        style={{ flex: 1, backgroundColor: '#0d0d0d' }}
+        style={{ flex: 1, backgroundColor: darkColors.bgScreen }}
         javaScriptEnabled={true}
         domStorageEnabled={true}
         startInLoadEnd={true}

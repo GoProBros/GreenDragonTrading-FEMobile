@@ -19,3 +19,5 @@ export { UserProfileScreen } from './UserProfileScreen';
 export { AddModuleScreen } from './AddModuleScreen';
 export { StockDetailScreen } from './StockDetailScreen';
 export { ChatConversationScreen } from './ChatConversationScreen';
+export { PolicyScreen } from './PolicyScreen';
+export { NewsDetailScreen } from './NewsDetailScreen';

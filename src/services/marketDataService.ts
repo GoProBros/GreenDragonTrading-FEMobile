@@ -4,7 +4,8 @@
  */
 
 import * as SignalR from '@microsoft/signalr';
-import { MarketSymbolDto, RecentTradeDto, LiveIndexData } from '../types/marketData';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { MarketSymbolDto, RecentTradeDto, LiveIndexData } from '@/types/marketData';
 import { OhlcvCandle, parseOhlcvCandle } from './ohlcvService';
 import { EXPO_PUBLIC_API_URL } from '@env';
 
@@ -17,6 +18,7 @@ export type TradeDataCallback = (trade: RecentTradeDto) => void;
 export type RecentTradesCallback = (trades: RecentTradeDto[]) => void;
 export type IndexDataCallback = (data: LiveIndexData) => void;
 
+
 /** Subscription key: "TICKER:TIMEFRAME" */
 type OhlcvKey = string;
 
@@ -24,6 +26,8 @@ class MarketDataService {
   private connection: SignalR.HubConnection | null = null;
   private connectPromise: Promise<void> | null = null;
   private subscribers: Map<string, Set<MarketDataCallback>> = new Map();
+  private globalDataCallbacks: Set<MarketDataCallback> = new Set();
+  private serverSubscribedSymbols: Set<string> = new Set();
   private ohlcvSubscribers: Map<OhlcvKey, Set<OhlcvCandleCallback>> = new Map();
   private tradeDataCallbacks: Set<TradeDataCallback> = new Set();
   private recentTradesCallbacks: Set<RecentTradesCallback> = new Set();
@@ -123,6 +127,13 @@ class MarketDataService {
           .withUrl(SIGNALR_HUB_URL, {
             skipNegotiation: true,
             transport: SignalR.HttpTransportType.WebSockets,
+            accessTokenFactory: async () => {
+              try {
+                return (await AsyncStorage.getItem('accessToken')) ?? '';
+              } catch {
+                return '';
+              }
+            },
           })
           .withAutomaticReconnect({
             nextRetryDelayInMilliseconds: (retryContext) => {
@@ -138,14 +149,14 @@ class MarketDataService {
           .build();
 
         // Handle incoming market data
-        this.connection.on('ReceiveMarketData', (data: MarketSymbolDto) => {
+        this.connection.on('ReceiveMarketData', (data: any) => {
           this.handleMarketDataUpdate(data);
         });
 
         // Handle batch market data
-        this.connection.on('ReceiveBatchMarketData', (dataArray: MarketSymbolDto[]) => {
+        this.connection.on('ReceiveBatchMarketData', (dataArray: any) => {
           if (!Array.isArray(dataArray)) return;
-          dataArray.forEach((data) => this.handleMarketDataUpdate(data));
+          dataArray.forEach((data: any) => this.handleMarketDataUpdate(data));
         });
 
         // Handle single matched trade (realtime, from TRADE:{ticker} group)
@@ -274,27 +285,21 @@ class MarketDataService {
   }
 
   /**
-   * Subscribe to market data for specific symbols
+   * Subscribe to market data for specific symbols (server-side subscription only).
+   * Data is delivered via onTickerData or onAllMarketData callbacks separately.
    */
-  async subscribeToSymbols(symbols: string[], callback: MarketDataCallback): Promise<void> {
+  async subscribeToSymbols(symbols: string[]): Promise<void> {
     const connected = await this.ensureConnected();
     if (!connected) {
       console.warn('SignalR is not connected. Skip subscribeToSymbols for now.');
       return;
     }
 
-    // Add callback to subscribers
-    symbols.forEach((symbol) => {
-      const upperSymbol = symbol.toUpperCase();
-      if (!this.subscribers.has(upperSymbol)) {
-        this.subscribers.set(upperSymbol, new Set());
-      }
-      this.subscribers.get(upperSymbol)!.add(callback);
-    });
+    const upperSymbols = symbols.map(s => s.toUpperCase());
+    upperSymbols.forEach(s => this.serverSubscribedSymbols.add(s));
 
-    // Subscribe via SignalR
     try {
-      await this.connection!.invoke('SubscribeToSymbols', symbols.map(s => s.toUpperCase()));
+      await this.connection!.invoke('SubscribeToSymbols', upperSymbols);
       console.log('Subscribed to symbols:', symbols);
     } catch (error) {
       console.error('Failed to subscribe to symbols:', error);
@@ -302,40 +307,26 @@ class MarketDataService {
   }
 
   /**
-   * Unsubscribe from market data for specific symbols
+   * Unsubscribe from market data for specific symbols.
+   * Always sends UnsubscribeFromSymbols to the server regardless of onTickerData registrations.
    */
-  async unsubscribeFromSymbols(symbols: string[], callback?: MarketDataCallback): Promise<void> {
+  async unsubscribeFromSymbols(symbols: string[]): Promise<void> {
+    const upperSymbols = symbols.map(s => s.toUpperCase());
+    upperSymbols.forEach(s => this.serverSubscribedSymbols.delete(s));
+
     if (!this.connection || this.connection.state !== SignalR.HubConnectionState.Connected) {
       return;
     }
 
-    symbols.forEach((symbol) => {
-      const upperSymbol = symbol.toUpperCase();
-      if (callback) {
-        // Remove specific callback
-        this.subscribers.get(upperSymbol)?.delete(callback);
-        if (this.subscribers.get(upperSymbol)?.size === 0) {
-          this.subscribers.delete(upperSymbol);
-        }
-      } else {
-        // Remove all callbacks for this symbol
-        this.subscribers.delete(upperSymbol);
+    try {
+      await this.connection.invoke('UnsubscribeFromSymbols', upperSymbols);
+      console.log('Unsubscribed from symbols:', symbols);
+    } catch (error) {
+      if (this.isConnectionClosedInvocationError(error)) {
+        console.warn('Skip unsubscribe from symbols because connection was closed.');
+        return;
       }
-    });
-
-    // Unsubscribe via SignalR only if no more subscribers for these symbols
-    const symbolsToUnsubscribe = symbols.filter(s => !this.subscribers.has(s.toUpperCase()));
-    if (symbolsToUnsubscribe.length > 0) {
-      try {
-        await this.connection.invoke('UnsubscribeFromSymbols', symbolsToUnsubscribe.map(s => s.toUpperCase()));
-        console.log('Unsubscribed from symbols:', symbolsToUnsubscribe);
-      } catch (error) {
-        if (this.isConnectionClosedInvocationError(error)) {
-          console.warn('Skip unsubscribe from symbols because connection was closed.');
-          return;
-        }
-        console.error('Failed to unsubscribe from symbols:', error);
-      }
+      console.error('Failed to unsubscribe from symbols:', error);
     }
   }
 
@@ -359,27 +350,72 @@ class MarketDataService {
   }
 
   /**
-   * Handle incoming market data update
+   * Normalize incoming SignalR payload to camelCase MarketSymbolDto.
+   *
+   * The server sends two different shapes:
+   *  - Initial data (from Redis DTO via SignalR serialiser): camelCase { ticker, lastPrice, … }
+   *  - Live broadcast (from Dictionary<string,object> partial patch): PascalCase { Ticker, LastPrice, … }
+   *
+   * Additionally, live updates are PARTIAL (only changed fields).  We merge with whatever is already
+   * cached in latestData so callers always receive a complete, up-to-date snapshot.
    */
-  private handleMarketDataUpdate(data: MarketSymbolDto): void {
-    if (!data?.ticker) return;
-    const upper = data.ticker.toUpperCase();
-    this.latestData.set(upper, data);
+  private handleMarketDataUpdate(rawData: any): void {
+    if (!rawData || typeof rawData !== 'object') return;
+
+    // --- 1. Normalize key casing (first char to lowercase) ---
+    const normalised: Record<string, any> = {};
+    for (const key of Object.keys(rawData)) {
+      normalised[key.charAt(0).toLowerCase() + key.slice(1)] = rawData[key];
+    }
+
+    const ticker = (normalised.ticker as string | undefined);
+    if (!ticker) return;
+    const upper = ticker.toUpperCase();
+    normalised.ticker = upper;
+
+    // --- 2. Merge with existing cached data (live updates are partial) ---
+    const existing = this.latestData.get(upper);
+    const merged: MarketSymbolDto = existing ? { ...existing, ...normalised } : normalised as MarketSymbolDto;
+    this.latestData.set(upper, merged);
+
+    // --- 3. Dispatch to per-ticker subscribers (WatchlistTickerRow / MarketTickerRow) ---
     const callbacks = this.subscribers.get(upper);
     if (callbacks) {
       callbacks.forEach((callback) => {
         try {
-          callback(data);
+          callback(merged);
         } catch (error) {
           console.error('Error in market data callback:', error);
         }
       });
     }
+
+    // --- 4. Dispatch to global subscribers (MarketDataContext RAF batch) ---
+    this.globalDataCallbacks.forEach((callback) => {
+      if (typeof callback !== 'function') return; // guard against undefined (TDZ/hoisting edge case)
+      try {
+        callback(merged);
+      } catch (error) {
+        console.error('Error in global market data callback:', error);
+      }
+    });
   }
 
   /** Get the most recent snapshot for a ticker (no subscription). */
   getSymbolSnapshot(ticker: string): MarketSymbolDto | undefined {
     return this.latestData.get(ticker.toUpperCase());
+  }
+
+  /**
+   * Register a global callback that fires for EVERY ticker's data update.
+   * Used by MarketDataContext to maintain the marketData Map with RAF batching.
+   * Returns an unsubscribe function.
+   */
+  onAllMarketData(callback: MarketDataCallback): () => void {
+    this.globalDataCallbacks.add(callback);
+    return () => {
+      this.globalDataCallbacks.delete(callback);
+    };
   }
 
   /**
@@ -416,14 +452,16 @@ class MarketDataService {
    * Resubscribe to all symbols after reconnection
    */
   private async resubscribeAll(): Promise<void> {
-    if (this.subscribers.size === 0) return;
+    if (this.serverSubscribedSymbols.size === 0 && this.subscribedIndexCodes.size === 0 && this.ohlcvSubscribers.size === 0) return;
 
-    const allSymbols = Array.from(this.subscribers.keys());
-    try {
-      await this.connection!.invoke('SubscribeToSymbols', allSymbols);
-      console.log('Resubscribed to', allSymbols.length, 'symbols');
-    } catch (error) {
-      console.error('Failed to resubscribe:', error);
+    const allSymbols = Array.from(this.serverSubscribedSymbols);
+    if (allSymbols.length > 0) {
+      try {
+        await this.connection!.invoke('SubscribeToSymbols', allSymbols);
+        console.log('Resubscribed to', allSymbols.length, 'symbols');
+      } catch (error) {
+        console.error('Failed to resubscribe:', error);
+      }
     }
 
     // Re-subscribe to indices

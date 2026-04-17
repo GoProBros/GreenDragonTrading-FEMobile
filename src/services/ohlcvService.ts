@@ -1,7 +1,7 @@
 /**
  * OHLCV Service
  * Fetches historical candlestick data from the backend REST API.
- * Endpoint: GET /api/Ohlcv/{ticker}?timeframe=D1&fromDate=...&toDate=...
+ * Endpoint: GET /api/v1/ohlcv/{ticker}?timeframe=D1&fromDate=...&toDate=...
  *
  * Price unit from backend: full VND (e.g. 75000 = 75k)
  * Divide by 1000 before displaying to user.
@@ -34,6 +34,43 @@ export interface OhlcvCandle {
   volume: number;
   totalValue: number;
   isComplete: boolean;
+}
+
+/** Days to look back per timeframe for one page (~100-200 candles) */
+const INITIAL_DAYS: Record<OhlcvTimeframe, number> = {
+  M1: 2,
+  M5: 5,
+  M15: 15,
+  M30: 25,
+  H1: 30,
+  H4: 90,
+  D1: 180,
+  W1: 730,
+  MN1: 3650,
+};
+
+/** Returns fromDate/toDate for the initial chart page load (~100-200 candles). */
+export function getInitialPageRange(timeframe: OhlcvTimeframe): { fromDate: string; toDate: string } {
+  const today = new Date();
+  const toDate = new Date(today);
+  toDate.setDate(toDate.getDate() + 1);
+  const fromDate = new Date(today);
+  fromDate.setDate(fromDate.getDate() - INITIAL_DAYS[timeframe]);
+  return {
+    fromDate: fromDate.toISOString().split('T')[0],
+    toDate: toDate.toISOString().split('T')[0],
+  };
+}
+
+/** Returns fromDate/toDate for loading the next older page of candles. */
+export function getMorePageRange(timeframe: OhlcvTimeframe, beforeDate: string): { fromDate: string; toDate: string } {
+  const toDate = new Date(beforeDate);
+  const fromDate = new Date(beforeDate);
+  fromDate.setDate(fromDate.getDate() - INITIAL_DAYS[timeframe]);
+  return {
+    fromDate: fromDate.toISOString().split('T')[0],
+    toDate: toDate.toISOString().split('T')[0],
+  };
 }
 
 function getDateRange(timeframe: OhlcvTimeframe): { fromDate: string; toDate: string } {
@@ -77,10 +114,14 @@ export function parseOhlcvCandle(raw: Record<string, unknown>): OhlcvCandle {
 async function fetchOhlcv(
   ticker: string,
   timeframe: OhlcvTimeframe,
+  fromDateOverride?: string,
+  toDateOverride?: string,
 ): Promise<OhlcvDataPoint[]> {
-  const { fromDate, toDate } = getDateRange(timeframe);
+  const { fromDate, toDate } = fromDateOverride && toDateOverride
+    ? { fromDate: fromDateOverride, toDate: toDateOverride }
+    : getDateRange(timeframe);
   const params = new URLSearchParams({ timeframe, fromDate, toDate, useCache: 'true' });
-  const url = `${OHLCV_BASE_URL}/api/Ohlcv/${ticker.toUpperCase()}?${params}`;
+  const url = `${OHLCV_BASE_URL}/api/v1/ohlcv/${ticker.toUpperCase()}?${params}`;
 
   try {
     const response = await fetch(url, {
@@ -105,5 +146,5 @@ async function fetchOhlcv(
   }
 }
 
-const ohlcvService = { fetchOhlcv, getDateRange, parseOhlcvCandle };
+const ohlcvService = { fetchOhlcv, getDateRange, parseOhlcvCandle, getInitialPageRange, getMorePageRange };
 export default ohlcvService;

@@ -7,10 +7,11 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, G } from 'react-native-svg';
+import { darkColors } from '@/constants';
 
 export const FAAdvisorModule: React.FC = () => {
   return (
-    <View className="bg-[#1a1a1a] rounded-lg overflow-hidden">
+    <View className="rounded-lg overflow-hidden" style={{ backgroundColor: darkColors.bgCardAlt }}>
       {/* Header Section */}
       <View className="flex-row justify-between items-start p-4">
         <View className="flex-1">

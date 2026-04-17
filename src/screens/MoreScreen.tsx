@@ -8,7 +8,6 @@ import {
   Text,
   StyleSheet,
   StatusBar,
-  SafeAreaView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Primary } from '@/constants';
@@ -19,7 +18,7 @@ export const MoreScreen: React.FC = () => {
   return (
     <>
       <StatusBar barStyle={colors.statusBarStyle as any} backgroundColor={colors.statusBarBg} />
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.bgScreen }]}>
+      <View style={[styles.container, { backgroundColor: colors.bgScreen }]}>
         <LinearGradient
           colors={colors.gradientScreen as any}
           style={styles.gradient}
@@ -28,7 +27,7 @@ export const MoreScreen: React.FC = () => {
             <Text style={styles.placeholder}>More Content</Text>
           </View>
         </LinearGradient>
-      </SafeAreaView>
+      </View>
     </>
   );
 };

@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
-import { Primary, Spacing } from '@/constants';
+import { Primary, Spacing, Semantic, Neutral, darkColors } from '@/constants';
 
 interface LogoutConfirmDialogProps {
   visible: boolean;
@@ -117,7 +117,7 @@ export const LogoutConfirmDialog: React.FC<LogoutConfirmDialogProps> = ({
                     <Svg width={48} height={48} viewBox="0 0 24 24" fill="none">
                       <Path
                         d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"
-                        stroke="#ef4444"
+                        stroke={Semantic.danger}
                         strokeWidth={2}
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -161,7 +161,7 @@ export const LogoutConfirmDialog: React.FC<LogoutConfirmDialogProps> = ({
                     activeOpacity={0.8}
                   >
                     <LinearGradient
-                      colors={['#ef4444', '#dc2626']}
+                      colors={[Semantic.danger, '#dc2626']}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       style={styles.buttonGradient}
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     padding: 1.5,
   },
   dialogContent: {
-    backgroundColor: '#1a1a1a',
+    backgroundColor: darkColors.bgCardAlt,
     borderRadius: 22,
     padding: Spacing[6],
     alignItems: 'center',
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#ffffff',
+    color: Neutral.white,
     marginBottom: Spacing[2],
     letterSpacing: -0.5,
   },
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 14,
     overflow: 'hidden',
-    shadowColor: '#ef4444',
+    shadowColor: Semantic.danger,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -269,6 +269,6 @@ const styles = StyleSheet.create({
   confirmButtonText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#ffffff',
+    color: Neutral.white,
   },
 });

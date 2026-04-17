@@ -5,13 +5,13 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import watchlistService from '../services/watchlistService';
+import watchlistService from '@/services/watchlistService';
 import {
   WatchListListItemDto,
   WatchListDto,
   CreateWatchListRequest,
   UpdateWatchListRequest,
-} from '../types/watchlist';
+} from '@/types/watchlist';
 import { useAuth } from './AuthContext';
 
 interface WatchlistContextType {

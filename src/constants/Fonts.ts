@@ -1,5 +1,5 @@
 /**
- * KafiStock Design System - Typography
+ * KF Stock Design System - Typography
  * Font sizes, weights, và line heights
  */
 

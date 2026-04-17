@@ -20,10 +20,10 @@ import {
 import Svg, { Rect, Line, Text as SvgText } from 'react-native-svg';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Primary, Neutral, Stock } from '@/constants';
+import { Primary, Neutral, Stock, darkColors } from '@/constants';
 import { useMarketData } from '@/context';
 import symbolService from '@/services/symbolService';
-import ohlcvService, { OhlcvDataPoint, OhlcvCandle, OhlcvTimeframe } from '@/services/ohlcvService';
+import ohlcvService, { OhlcvDataPoint, OhlcvCandle, OhlcvTimeframe, getInitialPageRange, getMorePageRange } from '@/services/ohlcvService';
 import marketDataService from '@/services/marketDataService';
 import { SimpleSymbolDto } from '@/types/symbol';
 
@@ -67,8 +67,8 @@ const CandleTooltip: React.FC<{
     + '  '
     + d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
   const fmtVol = (v: number) =>
-    v >= 1_000_000 ? `${(v / 1_000_000).toFixed(2)}M`
-    : v >= 1_000 ? `${(v / 1_000).toFixed(0)}K`
+    v >= 1_000_000 ? `${(v / 1_000_000).toFixed(2)}Tr`
+    : v >= 1_000 ? `${(v / 1_000).toFixed(0)}N`
     : String(v);
   const cols: { label: string; value: string; color?: string }[] = [
     { label: 'Mở', value: fmtP(candle.open) },
@@ -80,7 +80,7 @@ const CandleTooltip: React.FC<{
   return (
     <View style={{
       borderRadius: 10, padding: 10, marginBottom: 6,
-      backgroundColor: '#0d0d0d',
+      backgroundColor: darkColors.bgScreen,
       borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
       flexDirection: 'row', alignItems: 'center',
     }}>
@@ -109,11 +109,19 @@ const CandleTooltip: React.FC<{
 const CandlestickChart: React.FC<{
   candles: OhlcvDataPoint[];
   referencePrice: number;
-}> = ({ candles, referencePrice }) => {
+  onReachLeftEdge?: () => void;
+  isLoadingMore?: boolean;
+  pendingPrependCountRef: React.MutableRefObject<number>;
+}> = ({ candles, referencePrice, onReachLeftEdge, isLoadingMore = false, pendingPrependCountRef }) => {
   const scrollRef = useRef<ScrollView>(null);
+  // Tracks horizontal scroll offset so we can adjust after prepend
+  const scrollXRef = useRef(0);
 
   // Zoom: candle slot width (px), range 4–24
   const [slotW, setSlotW] = useState(CANDLE_SLOT_W);
+  // Ref kept in sync so effects can read current slotW without adding it to deps
+  const slotWRef = useRef(CANDLE_SLOT_W);
+  slotWRef.current = slotW;
   const baseSlotW = useRef(CANDLE_SLOT_W);
 
   // Tapped candle for info tooltip
@@ -127,12 +135,22 @@ const CandlestickChart: React.FC<{
       setSlotW(Math.min(24, Math.max(4, baseSlotW.current * e.scale)));
     });
 
-  // Scroll to latest candles on initial load
+  // Maintain scroll when prepending; scroll to end on initial load / realtime append
   useEffect(() => {
-    if (candles.length > 0) {
+    const prependCount = pendingPrependCountRef.current;
+    if (prependCount > 0) {
+      // Compensate for newly prepended candles shifting existing content right
+      const addedWidth = prependCount * slotWRef.current;
+      const curX = scrollXRef.current;
+      requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ x: curX + addedWidth, animated: false });
+      });
+      pendingPrependCountRef.current = 0;
+    } else if (candles.length > 0) {
+      // Initial load or realtime append — show the latest candle
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 80);
     }
-  }, [candles.length]);
+  }, [candles.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (candles.length === 0) {
     return (
@@ -171,8 +189,19 @@ const CandlestickChart: React.FC<{
 
       {/* Chart: pinch wrapper → row(scroll + y-axis) */}
       <GestureDetector gesture={pinchGesture}>
-        <View style={{ flexDirection: 'row', height: CHART_H }}>
-          {/* ─ Scrollable candle area ─ */}
+          <View style={{ flexDirection: 'row', height: CHART_H }}>
+            {/* Loading-more spinner on the left edge */}
+            {isLoadingMore && (
+              <View style={{
+                position: 'absolute', left: 0, top: 0, bottom: 0, width: 36,
+                alignItems: 'center', justifyContent: 'center',
+                backgroundColor: 'rgba(13,13,13,0.7)',
+                zIndex: 1,
+              }}>
+                <ActivityIndicator size="small" color={Primary[400]} />
+              </View>
+            )}
+            {/* ─ Scrollable candle area ─ */}
           <ScrollView
             ref={scrollRef}
             horizontal
@@ -180,6 +209,15 @@ const CandlestickChart: React.FC<{
             style={{ width: SCROLL_AREA_W }}
             bounces={false}
             decelerationRate="normal"
+            scrollEventThrottle={100}
+            onScroll={(e) => {
+              const x = e.nativeEvent.contentOffset.x;
+              scrollXRef.current = x;
+              // Trigger lazy load when user scrolls near the left edge
+              if (x < 80) {
+                onReachLeftEdge?.();
+              }
+            }}
           >
             <Svg width={totalCandleW} height={CHART_H}>
               {/* Horizontal grid lines */}
@@ -225,7 +263,7 @@ const CandlestickChart: React.FC<{
                     <Rect
                       x={cx - bodyW / 2} y={bodyTop}
                       width={bodyW} height={bodyH}
-                      fill={isSelected ? '#ffffff' : color}
+                      fill={isSelected ? Neutral.white : color}
                       fillOpacity={isSelected ? 1 : isGreen ? 1 : 0.85}
                     />
                   </React.Fragment>
@@ -261,12 +299,17 @@ const CandlestickChart: React.FC<{
 
 /* ─────────────────────── Main Component ─────────────────────── */
 
-export const VNStockChartModule: React.FC = () => {
+interface VNStockChartModuleProps {
+  initialTicker?: string;
+}
+
+export const VNStockChartModule: React.FC<VNStockChartModuleProps> = ({ initialTicker }) => {
   const { getSymbolData, subscribeToSymbols, unsubscribeFromSymbols, isConnected } = useMarketData();
 
   // Ticker state
-  const [ticker, setTicker] = useState('FPT');
-  const [inputText, setInputText] = useState('FPT');
+  const defaultTicker = initialTicker?.toUpperCase() ?? 'FPT';
+  const [ticker, setTicker] = useState(defaultTicker);
+  const [inputText, setInputText] = useState(defaultTicker);
   const [searchResults, setSearchResults] = useState<SimpleSymbolDto[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -278,11 +321,45 @@ export const VNStockChartModule: React.FC = () => {
   // OHLCV candle data
   const [candles, setCandles] = useState<OhlcvDataPoint[]>([]);
   const [isLoadingChart, setIsLoadingChart] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+
+  // Lazy-load state
+  const oldestDateRef = useRef<string | null>(null);
+  const hasMoreRef = useRef(true);
+  const isLoadingMoreRef = useRef(false);
+  const pendingPrependCountRef = useRef(0);
 
   // Track prev ticker/tf for cleanup
   const prevTickerRef = useRef('');
   const prevTfRef = useRef('');
   const ohlcvCallbackRef = useRef<((c: OhlcvCandle) => void) | null>(null);
+
+  /** Fetches older candles and prepends them; preserves scroll position via pendingPrependCountRef. */
+  const handleLoadMore = useCallback(async () => {
+    if (isLoadingMoreRef.current || !hasMoreRef.current || !oldestDateRef.current) return;
+    isLoadingMoreRef.current = true;
+    setIsLoadingMore(true);
+    try {
+      const { fromDate, toDate } = getMorePageRange(currentTf, oldestDateRef.current);
+      const moreData = await ohlcvService.fetchOhlcv(ticker, currentTf, fromDate, toDate);
+      if (moreData.length === 0) {
+        hasMoreRef.current = false;
+      } else {
+        oldestDateRef.current = new Date(moreData[0].time).toISOString().split('T')[0];
+        setCandles(prev => {
+          // Deduplicate: exclude any candle whose time already exists in the current array
+          const existingTimes = new Set(prev.map(c => c.time));
+          const unique = moreData.filter(c => !existingTimes.has(c.time));
+          pendingPrependCountRef.current = unique.length;
+          return unique.length > 0 ? [...unique, ...prev] : prev;
+        });
+        if (moreData.length < 5) hasMoreRef.current = false;
+      }
+    } finally {
+      isLoadingMoreRef.current = false;
+      setIsLoadingMore(false);
+    }
+  }, [ticker, currentTf]);
 
   /* ── 1. Subscribe to ticker price (for price card) ── */
   useEffect(() => {
@@ -306,14 +383,21 @@ export const VNStockChartModule: React.FC = () => {
     }
     prevTfRef.current = currentTf;
 
-    // --- Fetch historical data ---
+    // --- Fetch historical data (initial page only) ---
     setIsLoadingChart(true);
     setCandles([]);
+    oldestDateRef.current = null;
+    hasMoreRef.current = true;
 
-    ohlcvService.fetchOhlcv(ticker, currentTf).then(data => {
+    const { fromDate, toDate } = getInitialPageRange(currentTf);
+    ohlcvService.fetchOhlcv(ticker, currentTf, fromDate, toDate).then(data => {
       if (!cancelled) {
         setCandles(data);
         setIsLoadingChart(false);
+        if (data.length > 0) {
+          oldestDateRef.current = new Date(data[0].time).toISOString().split('T')[0];
+        }
+        hasMoreRef.current = data.length >= 5;
       }
     });
 
@@ -398,8 +482,8 @@ export const VNStockChartModule: React.FC = () => {
 
   const fmtPrice = (v: number) => v > 0 ? (v / 1000).toFixed(2) : '--';
   const fmtVol = (v: number) =>
-    v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M`
-    : v >= 1_000 ? `${(v / 1_000).toFixed(1)}K`
+    v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}Tr`
+    : v >= 1_000 ? `${(v / 1_000).toFixed(1)}N`
     : v > 0 ? String(v) : '-';
 
   return (
@@ -440,7 +524,7 @@ export const VNStockChartModule: React.FC = () => {
         {/* Dropdown */}
         {showDropdown && searchResults.length > 0 && (
           <View style={{
-            backgroundColor: '#0d0d0d', borderRadius: 10,
+            backgroundColor: darkColors.bgScreen, borderRadius: 10,
             borderWidth: 1, borderColor: 'rgba(74,222,128,0.15)',
             maxHeight: 180, overflow: 'hidden',
           }}>
@@ -538,7 +622,13 @@ export const VNStockChartModule: React.FC = () => {
             <Text style={{ color: Neutral.gray500, fontSize: 12, marginTop: 8 }}>Đang tải biểu đồ…</Text>
           </View>
         ) : (
-          <CandlestickChart candles={candles} referencePrice={referencePrice} />
+          <CandlestickChart
+            candles={candles}
+            referencePrice={referencePrice}
+            onReachLeftEdge={handleLoadMore}
+            isLoadingMore={isLoadingMore}
+            pendingPrependCountRef={pendingPrependCountRef}
+          />
         )}
       </View>
     </View>

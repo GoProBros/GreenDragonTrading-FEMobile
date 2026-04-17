@@ -4,8 +4,8 @@
  */
 
 import apiService from './api';
-import { ApiResponse, PaginatedResponse } from '../types/auth';
-import { SimpleSymbolDto, SearchSymbolsRequest } from '../types/symbol';
+import { ApiResponse, PaginatedResponse } from '@/types/auth';
+import { SimpleSymbolDto, SearchSymbolsRequest } from '@/types/symbol';
 
 const SYMBOL_BASE_URL = '/symbol';
 

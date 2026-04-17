@@ -11,11 +11,17 @@ import React, {
 } from 'react';
 import {
   View, Text, TouchableOpacity, ActivityIndicator,
-  ScrollView, Modal,
+  ScrollView, Modal, Animated,
 } from 'react-native';
+import {
+  PinchGestureHandler, PanGestureHandler,
+  State as GestureState,
+  type PinchGestureHandlerStateChangeEvent,
+  type PanGestureHandlerStateChangeEvent,
+} from 'react-native-gesture-handler';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
-import { Primary, Neutral } from '@/constants';
+import { Primary, Neutral, Accent, Semantic, Stock, darkColors } from '@/constants';
 import { useMarketData, useWatchlist } from '@/context';
 import marketDataService from '@/services/marketDataService';
 import watchlistService from '@/services/watchlistService';
@@ -32,15 +38,15 @@ const CELL_GAP = 1;
 
 /* ─── Color helpers (matching web version) ─── */
 function getCellColor(pct: number): string {
-  if (pct >= 6.5)  return '#9333ea';
-  if (pct >= 3.0)  return '#16a34a';
-  if (pct >= 1.0)  return '#22c55e';
-  if (pct > 0)     return '#4ade80';
-  if (pct === 0)   return '#f59e0b';
+  if (pct >= 6.5)  return Accent[600];
+  if (pct >= 3.0)  return Primary[600];
+  if (pct >= 1.0)  return Primary[500];
+  if (pct > 0)     return Primary[400];
+  if (pct === 0)   return Semantic.warning;
   if (pct > -1.0)  return '#f87171';
-  if (pct > -3.0)  return '#ef4444';
+  if (pct > -3.0)  return Semantic.danger;
   if (pct > -6.5)  return '#dc2626';
-  return '#06b6d4';
+  return Stock.floor;
 }
 
 /* ─── Squarified Treemap Layout Algorithm ─── */
@@ -217,6 +223,55 @@ export const HeatmapModule: React.FC = () => {
 
   // Actual treemap container width measured via onLayout
   const [mapWidth, setMapWidth] = useState(0);
+  const [isZoomed, setIsZoomed] = useState(false);
+
+  // ── Zoom gesture state (RN Animated, no reanimated)
+  const baseScale   = useRef(new Animated.Value(1)).current;
+  const pinchScale  = useRef(new Animated.Value(1)).current;
+  const mapScale    = Animated.multiply(baseScale, pinchScale);
+  const lastScaleRef = useRef(1);
+
+  const translateX  = useRef(new Animated.Value(0)).current;
+  const translateY  = useRef(new Animated.Value(0)).current;
+  const lastOffsetRef = useRef({ x: 0, y: 0 });
+
+  const onPinchGestureEvent = Animated.event(
+    [{ nativeEvent: { scale: pinchScale } }],
+    { useNativeDriver: true },
+  );
+  const onPinchStateChange = (e: PinchGestureHandlerStateChangeEvent) => {
+    if (e.nativeEvent.oldState === GestureState.ACTIVE) {
+      lastScaleRef.current = Math.max(1, Math.min(lastScaleRef.current * e.nativeEvent.scale, 5));
+      baseScale.setValue(lastScaleRef.current);
+      pinchScale.setValue(1);
+      setIsZoomed(lastScaleRef.current > 1.05);
+    }
+  };
+
+  const onPanGestureEvent = Animated.event(
+    [{ nativeEvent: { translationX: translateX, translationY: translateY } }],
+    { useNativeDriver: true },
+  );
+  const onPanStateChange = (e: PanGestureHandlerStateChangeEvent) => {
+    if (e.nativeEvent.oldState === GestureState.ACTIVE) {
+      lastOffsetRef.current.x += e.nativeEvent.translationX;
+      lastOffsetRef.current.y += e.nativeEvent.translationY;
+      translateX.setOffset(lastOffsetRef.current.x);
+      translateX.setValue(0);
+      translateY.setOffset(lastOffsetRef.current.y);
+      translateY.setValue(0);
+    }
+  };
+
+  const handleResetZoom = useCallback(() => {
+    lastScaleRef.current = 1;
+    baseScale.setValue(1);
+    pinchScale.setValue(1);
+    lastOffsetRef.current = { x: 0, y: 0 };
+    translateX.setOffset(0); translateX.setValue(0);
+    translateY.setOffset(0); translateY.setValue(0);
+    setIsZoomed(false);
+  }, []);
 
   const itemsMapRef = useRef<Map<string, HeatmapItem>>(new Map());
   const subscribedRef = useRef<string[]>([]);
@@ -473,7 +528,7 @@ export const HeatmapModule: React.FC = () => {
           activeOpacity={1}
           onPress={() => setShowExchangeModal(false)}
         >
-          <View style={{ backgroundColor: '#0d0d0d', borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
+          <View style={{ backgroundColor: darkColors.bgScreen, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14, padding: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)' }}>
               Chọn sàn
             </Text>
@@ -503,7 +558,7 @@ export const HeatmapModule: React.FC = () => {
           activeOpacity={1}
           onPress={() => setShowSectorModal(false)}
         >
-          <View style={{ backgroundColor: '#0d0d0d', borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
+          <View style={{ backgroundColor: darkColors.bgScreen, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14, padding: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)' }}>
               Chọn ngành
             </Text>
@@ -548,7 +603,7 @@ export const HeatmapModule: React.FC = () => {
           activeOpacity={1}
           onPress={() => setShowWatchlistModal(false)}
         >
-          <View style={{ backgroundColor: '#0d0d0d', borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
+          <View style={{ backgroundColor: darkColors.bgScreen, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14, padding: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)' }}>
               Chọn Watchlist
             </Text>
@@ -602,7 +657,7 @@ export const HeatmapModule: React.FC = () => {
         <View style={{
           flexDirection: 'row', alignItems: 'center', gap: 8,
           marginHorizontal: 14, marginTop: 8, marginBottom: 2,
-          backgroundColor: '#0d0d0d',
+          backgroundColor: darkColors.bgScreen,
           borderRadius: 8, padding: 8,
           borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
         }}>
@@ -645,12 +700,25 @@ export const HeatmapModule: React.FC = () => {
 
       {/* ── Treemap ── */}
       <View
-        style={{ paddingHorizontal: 14, paddingTop: 8, paddingBottom: 14 }}
+        style={{ paddingHorizontal: 14, paddingTop: 8, paddingBottom: 14, overflow: 'hidden' }}
         onLayout={e => {
           const w = e.nativeEvent.layout.width - 28; // subtract paddingHorizontal 14*2
           if (w > 0 && w !== mapWidth) setMapWidth(w);
         }}
       >
+        {isZoomed && (
+          <TouchableOpacity
+            onPress={handleResetZoom}
+            style={{
+              position: 'absolute', top: 12, right: 18, zIndex: 10,
+              backgroundColor: 'rgba(0,0,0,0.75)', borderRadius: 6,
+              paddingHorizontal: 8, paddingVertical: 4,
+              borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
+            }}
+          >
+            <Text style={{ color: '#fff', fontSize: 11, fontWeight: '600' }}>↺ Reset</Text>
+          </TouchableOpacity>
+        )}
         {isLoading ? (
           <View style={{ height: HEATMAP_H, alignItems: 'center', justifyContent: 'center' }}>
             <ActivityIndicator color={Primary[400]} size="large" />
@@ -659,7 +727,21 @@ export const HeatmapModule: React.FC = () => {
             </Text>
           </View>
         ) : (
-          <View style={{ width: mapWidth || '100%', height: HEATMAP_H }}>
+          <PanGestureHandler
+            onGestureEvent={onPanGestureEvent}
+            onHandlerStateChange={onPanStateChange}
+            minPointers={2}
+            maxPointers={2}
+            enabled={isZoomed}
+          >
+            <Animated.View>
+              <PinchGestureHandler
+                onGestureEvent={onPinchGestureEvent}
+                onHandlerStateChange={onPinchStateChange}
+              >
+                <Animated.View style={[{ width: mapWidth || '100%', height: HEATMAP_H }, {
+                  transform: [{ translateX }, { translateY }, { scale: mapScale }],
+                }]}>
 
             {/* Sector backgrounds + labels (depth 0) */}
             {sectorRects.map(sec => (
@@ -752,7 +834,10 @@ export const HeatmapModule: React.FC = () => {
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </Animated.View>
+              </PinchGestureHandler>
+            </Animated.View>
+          </PanGestureHandler>
         )}
       </View>
 

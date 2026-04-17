@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
-import { Neutral, Primary } from '@/constants';
+import { Neutral, Primary, Semantic, darkColors } from '@/constants';
 
 interface CreateWatchlistModalProps {
   visible: boolean;
@@ -70,7 +70,7 @@ export const CreateWatchlistModal: React.FC<CreateWatchlistModalProps> = ({
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
         <View className="flex-1 bg-black/70 items-center justify-center px-6">
           <TouchableWithoutFeedback>
-            <View className="bg-[#1a1a1a] rounded-2xl w-full max-w-md border border-white/[0.1]">
+            <View className="rounded-2xl w-full max-w-md border border-white/[0.1]" style={{ backgroundColor: darkColors.bgCardAlt }}>
               {/* Header */}
               <View className="px-6 pt-6 pb-4 border-b border-white/[0.05]">
                 <View className="flex-row items-center justify-between">
@@ -101,7 +101,7 @@ export const CreateWatchlistModal: React.FC<CreateWatchlistModalProps> = ({
                     placeholder="Ví dụ: Danh mục yêu thích"
                     placeholderTextColor={Neutral.gray500}
                     className="text-white text-[15px]"
-                    style={{ color: '#ffffff' }}
+                    style={{ color: Neutral.white }}
                     autoFocus
                     maxLength={50}
                   />
@@ -112,7 +112,7 @@ export const CreateWatchlistModal: React.FC<CreateWatchlistModalProps> = ({
                     <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" style={{ marginRight: 6 }}>
                       <Path
                         d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
-                        fill="#ef4444"
+                        fill={Semantic.danger}
                       />
                     </Svg>
                     <Text className="text-red-500 text-[13px]">{error}</Text>
@@ -140,13 +140,13 @@ export const CreateWatchlistModal: React.FC<CreateWatchlistModalProps> = ({
                   className="flex-1 overflow-hidden rounded-xl"
                 >
                   <LinearGradient
-                    colors={isCreating || !name.trim() ? ['#333333', '#444444'] : ['#16a34a', '#14b8a6']}
+                    colors={isCreating || !name.trim() ? ['#333333', '#444444'] : [Primary[600], '#14b8a6']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     className="py-3.5 items-center justify-center"
                   >
                     {isCreating ? (
-                      <ActivityIndicator color="#ffffff" />
+                      <ActivityIndicator color={Neutral.white} />
                     ) : (
                       <Text className="text-white text-[15px] font-semibold">Tạo</Text>
                     )}

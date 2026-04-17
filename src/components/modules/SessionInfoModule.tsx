@@ -10,7 +10,7 @@ import {
   ActivityIndicator, Keyboard, Platform,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { Primary, Neutral, Stock } from '@/constants';
+import { Primary, Neutral, Stock, darkColors } from '@/constants';
 import { useMarketData } from '@/context';
 import symbolService from '@/services/symbolService';
 import { SimpleSymbolDto } from '@/types/symbol';
@@ -169,7 +169,7 @@ export const SessionInfoModule: React.FC = () => {
         {/* Dropdown */}
         {showDropdown && searchResults.length > 0 && (
           <View style={{
-            backgroundColor: '#0d0d0d', borderRadius: 10,
+            backgroundColor: darkColors.bgScreen, borderRadius: 10,
             borderWidth: 1, borderColor: 'rgba(74,222,128,0.15)',
             maxHeight: 160, overflow: 'hidden', marginTop: 4,
           }}>
@@ -237,7 +237,7 @@ export const SessionInfoModule: React.FC = () => {
                 <Text style={{ width: 58, fontSize: 13, fontWeight: '700', color, fontVariant: ['tabular-nums'] }}>
                   {fmtPrice(lv.price)}
                 </Text>
-                <Text style={{ flex: 1, fontSize: 12, color: '#e5e7eb', textAlign: 'right', fontVariant: ['tabular-nums'] }}>
+                <Text style={{ flex: 1, fontSize: 12, color: Neutral.gray200, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
                   {fmtVol(lv.vol)}
                 </Text>
                 <Text style={{ width: 52, fontSize: 11, color: chgColor, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
@@ -261,7 +261,7 @@ export const SessionInfoModule: React.FC = () => {
         {/* Tổng KL */}
         <View style={{ alignItems: 'center' }}>
           <Text style={{ color: Neutral.gray500, fontSize: 9, textTransform: 'uppercase', letterSpacing: 0.5 }}>Tổng KL</Text>
-          <Text style={{ color: '#e5e7eb', fontSize: 13, fontWeight: '700', marginTop: 1 }}>
+          <Text style={{ color: Neutral.gray200, fontSize: 13, fontWeight: '700', marginTop: 1 }}>
             {fmtVol(totalVol)}
           </Text>
         </View>

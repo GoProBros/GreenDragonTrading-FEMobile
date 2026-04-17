@@ -15,7 +15,7 @@ import {
   ResetPasswordRequest,
   UserDto,
   ApiResponse,
-} from '../types/auth';
+} from '@/types/auth';
 
 const STORAGE_KEYS = {
   ACCESS_TOKEN: 'accessToken',
@@ -97,6 +97,19 @@ class AuthService {
    */
   async getMe(): Promise<ApiResponse<UserDto>> {
     return await ApiService.get<UserDto>('/auth/me');
+  }
+
+  /**
+   * Đăng nhập bằng Google ID Token
+   */
+  async loginWithGoogle(idToken: string): Promise<ApiResponse<AuthResponse>> {
+    const response = await ApiService.post<AuthResponse>('/auth/google', { idToken });
+
+    if (response.isSuccess && response.data) {
+      await this.saveAuthData(response.data);
+    }
+
+    return response;
   }
 
   /**

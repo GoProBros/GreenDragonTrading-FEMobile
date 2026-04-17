@@ -6,10 +6,11 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
+import { Semantic, darkColors } from '@/constants';
 
 export const TAAdvisorModule: React.FC = () => {
   return (
-    <View className="bg-[#1a1a1a] rounded-lg overflow-hidden">
+    <View className="rounded-lg overflow-hidden" style={{ backgroundColor: darkColors.bgCardAlt }}>
       {/* Header Section */}
       <View className="flex-row justify-between items-start p-4">
         <View className="flex-1">
@@ -85,7 +86,7 @@ export const TAAdvisorModule: React.FC = () => {
               </View>
               {/* Sell Flow */}
               <View className="flex-row items-center">
-                <Svg width={12} height={12} viewBox="0 0 24 24" fill="#ef4444">
+                <Svg width={12} height={12} viewBox="0 0 24 24" fill={Semantic.danger}>
                   <Path d="M7 10l5 5 5-5z"/>
                 </Svg>
                 <Text className="text-sm font-semibold ml-1 text-red-500">

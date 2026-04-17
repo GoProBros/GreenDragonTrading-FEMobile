@@ -6,13 +6,14 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
+import { Neutral, darkColors } from '@/constants';
 
 export const CanslimModule: React.FC = () => {
   const canslimLetters = ['c', 'a', 'n', 's', 'l', 'i', 'm'];
   const activeIndex = 2; // 'n' is active
 
   return (
-    <View className="bg-[#1a1a1a] rounded-lg overflow-hidden p-4">
+    <View className="rounded-lg overflow-hidden p-4" style={{ backgroundColor: darkColors.bgCardAlt }}>
       {/* Header Section */}
       <View className="mb-6">
         <View className="flex-row justify-between items-start">
@@ -85,13 +86,13 @@ export const CanslimModule: React.FC = () => {
                 style={{
                   width: 36,
                   height: 36,
-                  backgroundColor: index === activeIndex ? '#34C85E' : '#374151'
+                  backgroundColor: index === activeIndex ? '#34C85E' : Neutral.gray700
                 }}
               >
                 <Text 
                   className="text-lg font-bold uppercase"
                   style={{ 
-                    color: index === activeIndex ? '#ffffff' : '#6b7280'
+                    color: index === activeIndex ? Neutral.white : Neutral.gray500
                   }}
                 >
                   {letter}

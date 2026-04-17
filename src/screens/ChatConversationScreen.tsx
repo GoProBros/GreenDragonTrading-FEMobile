@@ -3,7 +3,7 @@
  * Hỗ trợ: Direct (sessionType=2, read+write) và System (sessionType=0, read-only)
  */
 
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -18,14 +18,16 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHeaderInsets } from '@/hooks/useHeaderInsets';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import type { RootStackParamList } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import * as chatService from '@/services/chatService';
+import notificationHubService from '@/services/notificationHubService';
 import type { ChatMessageSimpleDto } from '@/types/chat';
-import { Primary, Neutral } from '@/constants';
+import { Primary, Neutral, Accent, Semantic } from '@/constants';
 import { useTheme } from '@/context/ThemeContext';
 
 type RouteProps = RouteProp<RootStackParamList, 'ChatConversation'>;
@@ -67,7 +69,7 @@ const MessageItem = React.memo(({ msg, isMe, otherName, otherAvatarColor }: MsgI
     return (
       <View style={{ paddingHorizontal: 14, paddingVertical: 4, alignItems: 'flex-end' }}>
         <LinearGradient
-          colors={['#7c3aed', '#ec4899']}
+          colors={[Accent[700], '#ec4899']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{
@@ -98,7 +100,7 @@ const MessageItem = React.memo(({ msg, isMe, otherName, otherAvatarColor }: MsgI
           <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
             <Path
               d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
-              fill="#a855f7"
+              fill={Accent[500]}
             />
           </Svg>
         </View>
@@ -148,6 +150,7 @@ export const ChatConversationScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
   const route = useRoute<RouteProps>();
   const insets = useSafeAreaInsets();
+  const headerTop = useHeaderInsets();
   const { user } = useAuth();
 
   const { sessionId, sessionType, title, otherParticipant } = route.params;
@@ -185,6 +188,27 @@ export const ChatConversationScreen: React.FC = () => {
       chatService.markSessionAsRead(sessionId).catch(() => undefined);
     }, [loadMessages, sessionId]),
   );
+
+  // Real-time: prepend incoming direct messages for this session.
+  // Only fires for messages sent by the OTHER participant (our own sends use optimistic update).
+  useEffect(() => {
+    if (!isDirect) return;
+    const unsub = notificationHubService.onDirectMessage((payload) => {
+      if (payload.sessionId !== sessionId) return;
+      const newMsg: ChatMessageSimpleDto = {
+        id: payload.messageId,
+        role: 'assistant',
+        senderId: payload.senderId,
+        senderName: payload.senderName,
+        content: payload.content,
+        createdAt: payload.createdAt,
+        isUnreadForCurrentUser: true,
+      };
+      setMessages(prev => [newMsg, ...prev]);
+      chatService.markSessionAsRead(sessionId).catch(() => undefined);
+    });
+    return unsub;
+  }, [sessionId, isDirect]);
 
   const handleSend = useCallback(async () => {
     const text = input.trim();
@@ -253,7 +277,7 @@ export const ChatConversationScreen: React.FC = () => {
       <LinearGradient
         colors={colors.gradientHeader}
         style={{
-          paddingTop: insets.top + 10,
+          paddingTop: headerTop,
           paddingBottom: 12,
           paddingHorizontal: 16,
           flexDirection: 'row',
@@ -285,7 +309,7 @@ export const ChatConversationScreen: React.FC = () => {
             <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
               <Path
                 d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
-                fill="#a855f7"
+                fill={Accent[500]}
               />
             </Svg>
           </View>
@@ -310,7 +334,7 @@ export const ChatConversationScreen: React.FC = () => {
       {/* Content + Input */}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
         keyboardVerticalOffset={insets.top + 64}
       >
         {isLoading ? (
@@ -319,7 +343,7 @@ export const ChatConversationScreen: React.FC = () => {
           </View>
         ) : error ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
-            <Text style={{ color: '#ef4444', fontSize: 14, textAlign: 'center', marginBottom: 14 }}>{error}</Text>
+            <Text style={{ color: Semantic.danger, fontSize: 14, textAlign: 'center', marginBottom: 14 }}>{error}</Text>
             <TouchableOpacity
               onPress={loadMessages}
               style={{
@@ -376,7 +400,7 @@ export const ChatConversationScreen: React.FC = () => {
             alignItems: 'flex-end',
             paddingHorizontal: 12,
             paddingTop: 10,
-            paddingBottom: Math.max(10, insets.bottom),
+            paddingBottom: insets.bottom + 12,
             backgroundColor: colors.bgCard,
             borderTopWidth: 1,
             borderTopColor: colors.borderFaint,
@@ -412,7 +436,7 @@ export const ChatConversationScreen: React.FC = () => {
             >
               <LinearGradient
                 colors={input.trim()
-                  ? ['#7c3aed', '#ec4899']
+                  ? [Accent[700], '#ec4899']
                   : [colors.bgElevated, colors.bgElevated]}
                 style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
               >

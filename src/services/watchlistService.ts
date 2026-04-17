@@ -4,13 +4,13 @@
  */
 
 import apiService from './api';
-import { ApiResponse } from '../types/auth';
+import { ApiResponse } from '@/types/auth';
 import {
   WatchListListItemDto,
   WatchListDto,
   CreateWatchListRequest,
   UpdateWatchListRequest,
-} from '../types/watchlist';
+} from '@/types/watchlist';
 
 const WATCHLIST_BASE_URL = '/watch-lists';
 

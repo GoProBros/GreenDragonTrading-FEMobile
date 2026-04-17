@@ -8,12 +8,12 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useHeaderInsets } from '@/hooks/useHeaderInsets';
 import Svg, { Path } from 'react-native-svg';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Primary, Neutral, Accent } from '@/constants';
+import { Primary, Neutral, Semantic } from '@/constants';
 import type { RootStackParamList } from '@/types';
 import type { ChatSessionListItem } from '@/types/chat';
 import * as chatService from '@/services/chatService';
@@ -28,6 +28,7 @@ export const AIChatHistoryScreen: React.FC = () => {
   const navigation = useNavigation<NavigationType>();
   const route = useRoute();
   const params = (route.params as HistoryRouteParams | undefined) ?? undefined;
+  const headerTop = useHeaderInsets();
 
   const [sessions, setSessions] = useState<ChatSessionListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -105,15 +106,15 @@ export const AIChatHistoryScreen: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'center',
             marginRight: 12,
-            backgroundColor: isActive ? Accent[700] : Neutral.dark100,
+            backgroundColor: isActive ? Semantic.danger : Neutral.dark100,
             borderWidth: 1,
-            borderColor: isActive ? Accent[400] : Neutral.dark200,
+            borderColor: isActive ? 'rgba(239,68,68,0.7)' : Neutral.dark200,
           }}
         >
           <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
             <Path
               d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"
-              fill={isActive ? Accent[300] : Neutral.gray500}
+              fill={isActive ? '#fca5a5' : Neutral.gray500}
             />
           </Svg>
         </View>
@@ -122,7 +123,7 @@ export const AIChatHistoryScreen: React.FC = () => {
           <Text
             numberOfLines={1}
             style={{
-              color: isActive ? Accent[200] : Neutral.gray200,
+              color: isActive ? '#fecaca' : Neutral.gray200,
               fontSize: 14,
               fontWeight: isActive ? '700' : '500',
             }}
@@ -136,7 +137,7 @@ export const AIChatHistoryScreen: React.FC = () => {
           <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
             <Path
               d="M5 12l5 5L20 7"
-              stroke={Accent[300]}
+              stroke='#fca5a5'
               strokeWidth="2.4"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -148,7 +149,7 @@ export const AIChatHistoryScreen: React.FC = () => {
   }, [activeSessionId, handleSelectSession]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: Neutral.black }}>
+    <View style={{ flex: 1, backgroundColor: Neutral.black }}>
       <StatusBar barStyle="light-content" backgroundColor={Neutral.black} translucent={false} />
 
       <LinearGradient
@@ -160,7 +161,7 @@ export const AIChatHistoryScreen: React.FC = () => {
             flexDirection: 'row',
             alignItems: 'center',
             paddingHorizontal: 16,
-            paddingTop: 10,
+            paddingTop: headerTop,
             paddingBottom: 12,
             borderBottomWidth: 1,
             borderBottomColor: Neutral.dark100,
@@ -192,7 +193,7 @@ export const AIChatHistoryScreen: React.FC = () => {
               marginHorizontal: 16,
               marginTop: 12,
               borderWidth: 1,
-              borderColor: Accent[700],
+              borderColor: Semantic.danger,
               backgroundColor: Neutral.dark100,
               borderRadius: 10,
               paddingHorizontal: 12,
@@ -237,6 +238,6 @@ export const AIChatHistoryScreen: React.FC = () => {
           />
         )}
       </LinearGradient>
-    </SafeAreaView>
+    </View>
   );
 };

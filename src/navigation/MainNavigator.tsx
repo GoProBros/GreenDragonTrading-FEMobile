@@ -1,12 +1,14 @@
 import React from 'react';
-import { View, StyleSheet, Platform, TouchableOpacity, Dimensions } from 'react-native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { View, StyleSheet, Platform, TouchableOpacity, Dimensions, Text, LayoutChangeEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { createBottomTabNavigator, BottomTabBarHeightCallbackContext } from '@react-navigation/bottom-tabs';
 import { PriceBoardScreen, DashboardScreen, AIScreen, GroupHubScreen, MoreScreen } from '@/screens';
 import { MainTabParamList } from '@/types';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Rect, G, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
-import { Primary } from '@/constants';
+import { Primary, Neutral, Accent, Semantic, Stock } from '@/constants';
 import { useTheme } from '@/context/ThemeContext';
+import { useNotifications } from '@/context';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -24,7 +26,7 @@ const DashboardIcon: React.FC<{ focused: boolean; size: number }> = ({ focused, 
 
 const AIIcon: React.FC<{ focused: boolean; size: number }> = ({ focused, size }) => {
   const { colors } = useTheme();
-  const iconColor = focused ? '#ffffff' : colors.iconMuted;
+  const iconColor = focused ? Neutral.white : colors.iconMuted;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -55,7 +57,7 @@ const DashboardIconV2: React.FC<{ focused: boolean; size: number }> = ({ focused
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"
-        fill={focused ? '#ffffff' : colors.iconMuted}
+        fill={focused ? Neutral.white : colors.iconMuted}
       />
     </Svg>
   );
@@ -65,7 +67,7 @@ const HexagonBackground: React.FC = () => (
   <Svg width="44" height="44" viewBox="0 0 44 44" style={{ position: 'absolute' }}>
     <Defs>
       <SvgLinearGradient id="hexGradient" x1="0" y1="0" x2="1" y2="1">
-        <Stop offset="0" stopColor="#a855f7" />
+        <Stop offset="0" stopColor={Accent[500]} />
         <Stop offset="1" stopColor="#ec4899" />
       </SvgLinearGradient>
     </Defs>
@@ -80,7 +82,7 @@ const RhombusBackground: React.FC = () => (
   <Svg width="44" height="44" viewBox="0 0 44 44" style={{ position: 'absolute' }}>
     <Defs>
       <SvgLinearGradient id="rhombusGradient" x1="0" y1="0" x2="1" y2="1">
-        <Stop offset="0" stopColor="#06b6d4" />
+        <Stop offset="0" stopColor={Stock.floor} />
         <Stop offset="1" stopColor="#14b8a6" />
       </SvgLinearGradient>
     </Defs>
@@ -94,11 +96,23 @@ const RhombusBackground: React.FC = () => (
 // Custom Tab Bar with Glass Morphism Effect
 const CustomTabBar = ({ state, descriptors, navigation }: any) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { unreadCount } = useNotifications();
+  const setTabBarHeight = React.useContext(BottomTabBarHeightCallbackContext);
+  const bottomPadding = Math.max(insets.bottom, Platform.OS === 'ios' ? 20 : 0) + (Platform.OS === 'android' ? 8 : 0);
+
+  const handleLayout = React.useCallback(
+    (e: LayoutChangeEvent) => {
+      setTabBarHeight?.(e.nativeEvent.layout.height);
+    },
+    [setTabBarHeight],
+  );
+
   return (
-    <View style={styles.tabBarContainer}>
+    <View style={styles.tabBarContainer} onLayout={handleLayout}>
       <LinearGradient
         colors={colors.gradientTabBar}
-        style={[styles.tabBarGradient, { borderTopColor: colors.borderFaint }]}
+        style={[styles.tabBarGradient, { borderTopColor: colors.borderFaint, paddingBottom: bottomPadding }]}
       >
         {/* Top border glow */}
         <LinearGradient
@@ -144,15 +158,15 @@ const CustomTabBar = ({ state, descriptors, navigation }: any) => {
               let backgroundSize = 44;
               
               if (isAI) {
-                gradientColors = ['#ef4444', '#dc2626'];
+                gradientColors = [Semantic.danger, '#dc2626'];
                 IconComponent = AIIcon;
               } else if (isDashboard) {
-                gradientColors = ['#a855f7', '#ec4899'];
+                gradientColors = [Accent[500], '#ec4899'];
                 IconComponent = DashboardIconV2;
                 BackgroundComponent = HexagonBackground;
                 backgroundSize = 52;
               } else {
-                gradientColors = ['#06b6d4', '#14b8a6'];
+                gradientColors = [Stock.floor, '#14b8a6'];
                 IconComponent = GroupHubIcon;
                 BackgroundComponent = RhombusBackground;
                 backgroundSize = 52;
@@ -206,6 +220,14 @@ const CustomTabBar = ({ state, descriptors, navigation }: any) => {
                       )}
                     </View>
                   </TouchableOpacity>
+                  {/* Red badge for GroupHub unread notifications */}
+                  {isGroupHub && unreadCount > 0 && (
+                    <View style={styles.notifBadge}>
+                      <Text style={styles.notifBadgeText}>
+                        {unreadCount > 99 ? '99+' : String(unreadCount)}
+                      </Text>
+                    </View>
+                  )}
                 </View>
               );
             }
@@ -292,7 +314,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 0,
   },
   tabBarGradient: {
-    paddingBottom: Platform.OS === 'ios' ? 20 : 10,
     paddingTop: 8,
     borderTopWidth: 1,
   },
@@ -345,6 +366,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
   centerButtonContainer: {
     alignItems: 'center',
@@ -377,5 +399,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  notifBadge: {
+    position: 'absolute',
+    top: 0,
+    right: 4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#ef4444',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 2,
+    borderColor: '#0d0d0d',
+    zIndex: 10,
+  },
+  notifBadgeText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '800',
+    lineHeight: 13,
   },
 });

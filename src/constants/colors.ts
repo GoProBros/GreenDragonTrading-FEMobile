@@ -1,5 +1,5 @@
 /**
- * KafiStock Design System - Colors
+ * KF Stock Design System - Colors
  * Màu sắc cho ứng dụng chứng khoán
  * Tuân thủ WCAG 2.1 AA contrast ratio
  */
