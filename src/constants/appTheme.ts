@@ -30,9 +30,9 @@ export type AppColors = {
   iconMuted: string;
 
   // ─── Gradients (passed directly to LinearGradient colors prop) ───
-  gradientScreen: [string, string];
-  gradientHeader: [string, string];
-  gradientTabBar: [string, string];
+  gradientScreen: readonly [string, string];
+  gradientHeader: readonly [string, string];
+  gradientTabBar: readonly [string, string];
 
   // ─── Status bar ───────────────────────────────────────────────────
   statusBarStyle: 'light-content' | 'dark-content';
@@ -114,3 +114,27 @@ export const lightColors: AppColors = {
   handleBar: '#d1d5db',
   skeletonBase: '#eaecf5',
 };
+
+// ─── Gradient Pairs (pass directly to LinearGradient `colors` prop) ──────────
+
+export const Gradients = {
+  primaryTeal:   ['#16a34a', '#14b8a6'] as const,  // Primary[600] → teal
+  dangerDeep:    ['#ef4444', '#dc2626'] as const,  // Semantic.danger → deep red
+  accentPink:    ['#a855f7', '#ec4899'] as const,  // Accent[500] → pink
+  cyanTeal:      ['#06b6d4', '#14b8a6'] as const,  // Stock.floor → teal
+  advisorGreen:  ['#34C85E', '#2ab84d'] as const,  // Brand.advisor → deep green
+  disabledDark:  ['#333333', '#444444'] as const,  // disabled states
+} as const;
+
+// ─── Avatar Gradient Pool ─────────────────────────────────────────────────────
+// Round-robin through these pairs to color user avatars consistently.
+
+export const AvatarGradients = [
+  ['#7c3aed', '#a855f7'] as const,  // purple
+  ['#db2777', '#ec4899'] as const,  // pink
+  ['#dc2626', '#f87171'] as const,  // red
+  ['#d97706', '#fbbf24'] as const,  // amber
+  ['#059669', '#34d399'] as const,  // emerald
+  ['#0891b2', '#22d3ee'] as const,  // cyan
+  ['#2563eb', '#60a5fa'] as const,  // blue
+] as const;

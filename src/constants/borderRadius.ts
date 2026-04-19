@@ -13,5 +13,3 @@ export const BorderRadius = {
   xxl: 24,
   full: 9999,
 };
-
-export default BorderRadius;

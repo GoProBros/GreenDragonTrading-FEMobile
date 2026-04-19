@@ -45,5 +45,3 @@ export const ComponentSpacing = {
   gap: Spacing[2],                  // 8px
   gapLarge: Spacing[4],             // 16px
 };
-
-export default Spacing;

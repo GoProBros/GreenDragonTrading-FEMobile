@@ -119,6 +119,7 @@ export const vi = {
     tabNews: 'Tin tức',
     tabChart: 'Biểu đồ',
     tabAnalysis: 'Phân tích',
+    tabFinancial: 'Tài chính',
     colTicker: 'Mã CK',
     colPrice: 'Khớp',
     colChange: '+/-',

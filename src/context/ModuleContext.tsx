@@ -3,13 +3,12 @@
  */
 
 import React, { createContext, useContext, useState, ReactNode, useEffect, useMemo, useRef, useCallback } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ImageSourcePropType } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
-import { createWorkspace, getMyWorkspaces, updateWorkspace, deleteWorkspace as deleteWorkspaceAPI } from '@/services/workspaceService';
-import type { Workspace } from '@/types/workspace';
+import { createWorkspace, getMyWorkspaces, updateWorkspace, deleteWorkspace as deleteWorkspaceAPI } from '@/services/rest';
+import { loadModulesFromStorage as loadFromStorage, saveModulesToStorage as saveToStorage } from '@/utils/moduleStorage';
+import type { Workspace, UpdateWorkspaceRequest } from '@/types/workspace';
 
-const MODULE_STORAGE_KEY = 'dashboard_modules';
 const DEFAULT_WORKSPACE_NAME = 'Workspace của tôi';
 const LOCAL_WORKSPACE_ID = 'local';
 const LOCAL_WORKSPACE_NAME = 'Thiết bị của tôi';
@@ -23,9 +22,9 @@ const MODULE_CATALOG: Record<string, { name: string; image: ImageSourcePropType 
     name: 'Báo cáo tài chính',
     image: require('../../assets/images/ModulePreviews/financial-report.png'),
   },
-  'financial-report-pro': {
-    name: 'Báo cáo tài chính Pro',
-    image: require('../../assets/images/ModulePreviews/financial-report-pro.png'),
+  'analysis-report': {
+    name: 'Báo cáo phân tích',
+    image: require('../../assets/images/ModulePreviews/analysis-report.png'),
   },
   news: {
     name: 'Tin tức',
@@ -55,10 +54,6 @@ const MODULE_CATALOG: Record<string, { name: string; image: ImageSourcePropType 
     name: 'Bản đồ nhiệt',
     image: require('../../assets/images/ModulePreviews/heatmap.png'),
   },
-  'analysis-report': {
-    name: 'Báo cáo phân tích',
-    image: require('../../assets/images/ModulePreviews/analysis-report.png'),
-  },
 };
 
 interface WorkspaceModuleLayout {
@@ -71,7 +66,7 @@ interface WorkspaceModuleLayout {
   h: number;
 }
 
-interface Module {
+export interface Module {
   id: string;
   name: string;
   image: ImageSourcePropType;
@@ -148,26 +143,9 @@ export const ModuleProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     });
   }, []);
 
-  const loadModulesFromStorage = useCallback(async (): Promise<Module[]> => {
-    try {
-      const raw = await AsyncStorage.getItem(MODULE_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw) as Module[];
-      if (!Array.isArray(parsed)) return [];
-      return parsed;
-    } catch (error) {
-      console.error('[ModuleContext] Failed to load local modules:', error);
-      return [];
-    }
-  }, []);
+  const loadModulesFromStorage = useCallback(loadFromStorage, []);
 
-  const saveModulesToStorage = useCallback(async (items: Module[]) => {
-    try {
-      await AsyncStorage.setItem(MODULE_STORAGE_KEY, JSON.stringify(items));
-    } catch (error) {
-      console.error('[ModuleContext] Failed to save local modules:', error);
-    }
-  }, []);
+  const saveModulesToStorage = useCallback(saveToStorage, []);
 
   const syncWorkspace = useCallback(
     async (items: Module[]) => {
@@ -181,7 +159,7 @@ export const ModuleProvider: React.FC<{ children: ReactNode }> = ({ children }) 
           isDefault: workspaceDefaultRef.current,
         });
       } catch (error) {
-        console.error('[ModuleContext] Failed to sync workspace:', error);
+        if (__DEV__) console.error('[ModuleContext] Failed to sync workspace:', error);
       }
     },
     [buildLayoutJson, isAuthenticated]
@@ -266,9 +244,10 @@ export const ModuleProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       const workspaceModules = mapWorkspaceToModules(selectedWorkspace);
       setModules(workspaceModules);
       await saveModulesToStorage(workspaceModules);
-    } catch (error: any) {
-      if (!error?.message?.includes('401')) {
-        console.error('[ModuleContext] Failed to hydrate workspace:', error);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      if (!errorMessage.includes('401')) {
+        if (__DEV__) console.error('[ModuleContext] Failed to hydrate workspace:', error);
       }
       const localModules = await loadModulesFromStorage();
       setModules(localModules);
@@ -347,7 +326,7 @@ export const ModuleProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       const res = await updateWorkspace(ws.id, {
         workspaceId: ws.id,
         workspaceName: newName.trim(),
-        layoutJson: ws.layoutJson as any,
+        layoutJson: ws.layoutJson as UpdateWorkspaceRequest['layoutJson'],
         isDefault: ws.isDefault,
       });
       if (!res.isSuccess || !res.data) return false;

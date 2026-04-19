@@ -1,3 +1,5 @@
+export type { ApiResponse, PaginatedResponse } from './api';
+
 export type ThemeMode = 'light' | 'dark';
 
 export interface User {
@@ -58,3 +60,13 @@ export type MainTabParamList = {
   GroupHub: undefined;
   Dashboard: undefined;
 };
+
+// Make root stack types globally available so untyped `useNavigation()` calls
+// and parent-navigator lookups resolve to the correct route names + params.
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace ReactNavigation {
+    interface RootParamList extends RootStackParamList {}
+  }
+}
+

@@ -117,10 +117,3 @@ export const Typography = {
     fontFamily: 'monospace',
   },
 };
-
-export default {
-  FontSizes,
-  FontWeights,
-  LineHeights,
-  Typography,
-};

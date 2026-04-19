@@ -60,6 +60,11 @@ export interface SendMessageResponse {
 export interface CreateSessionResponse {
   id: number;
   title: string;
+  /** Session type returned by server (0=System, 1=AI, 2=Direct). */
+  sessionType: number;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
   messages: ChatMessageDto[];
 }
 

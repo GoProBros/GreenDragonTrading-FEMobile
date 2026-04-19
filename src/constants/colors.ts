@@ -36,11 +36,11 @@ export const Accent = {
 export const Semantic = {
   success: '#22c55e',     // Tăng giá
   danger: '#ef4444',      // Giảm giá
+  dangerMid: '#f87171',   // red-400 (AI error / tint mid)
+  dangerLight: '#fca5a5', // red-300 (AI error / tint light)
+  dangerFaint: '#fecaca', // red-200 (AI error / tint faint)
   warning: '#f59e0b',     // Tham chiếu
   info: '#3b82f6',        // Thông tin
-  ceiling: '#a855f7',     // Giá trần (tím)
-  floor: '#06b6d4',       // Giá sàn (cyan)
-  reference: '#f59e0b',   // Giá tham chiếu (vàng)
 };
 
 // Neutral - Gray Scale
@@ -74,12 +74,12 @@ export const Stock = {
   reference: '#f59e0b',          // Tham chiếu
   ceiling: '#a855f7',            // Trần
   floor: '#06b6d4',              // Sàn
-  
+
   // Chart colors
   candleUp: '#22c55e',
   candleDown: '#ef4444',
   volumeBar: '#a855f7',
-  
+
   // Order book
   bidBg: 'rgba(34, 197, 94, 0.1)',
   bidText: '#22c55e',
@@ -89,91 +89,17 @@ export const Stock = {
   matchedText: '#a855f7',
 };
 
-// Theme Colors
-export const Colors = {
-  light: {
-    // Primary colors
-    primary: Primary[500],
-    primaryLight: Primary[100],
-    primaryDark: Primary[700],
-    
-    // Accent colors
-    accent: Accent[500],
-    accentLight: Accent[100],
-    accentDark: Accent[700],
-    
-    // Background
-    background: Neutral.white,
-    surface: Neutral.gray50,
-    card: Neutral.white,
-    modal: Neutral.white,
-    
-    // Text
-    text: Neutral.gray900,
-    textSecondary: Neutral.gray500,
-    textDisabled: Neutral.gray400,
-    textInverse: Neutral.white,
-    
-    // Border
-    border: Neutral.gray200,
-    borderFocus: Primary[500],
-    divider: Neutral.gray200,
-    
-    // Semantic
-    success: Semantic.success,
-    error: Semantic.danger,
-    warning: Semantic.warning,
-    info: Semantic.info,
-    
-    // Stock specific
-    increase: Stock.increase,
-    decrease: Stock.decrease,
-    reference: Stock.reference,
-    ceiling: Stock.ceiling,
-    floor: Stock.floor,
-  },
-  
-  dark: {
-    // Primary colors
-    primary: Primary[400],
-    primaryLight: Primary[300],
-    primaryDark: Primary[600],
-    
-    // Accent colors
-    accent: Accent[400],
-    accentLight: Accent[300],
-    accentDark: Accent[600],
-    
-    // Background
-    background: '#0f1419',
-    surface: '#1a1f2e',
-    card: Neutral.gray800,
-    modal: Neutral.gray800,
-    
-    // Text
-    text: Neutral.gray50,
-    textSecondary: Neutral.gray400,
-    textDisabled: Neutral.gray500,
-    textInverse: Neutral.gray900,
-    
-    // Border
-    border: Neutral.gray700,
-    borderFocus: Primary[400],
-    divider: Neutral.gray700,
-    
-    // Semantic
-    success: '#4ade80',
-    error: '#f87171',
-    warning: '#fbbf24',
-    info: '#60a5fa',
-    
-    // Stock specific
-    increase: '#4ade80',
-    decrease: '#f87171',
-    reference: '#fbbf24',
-    ceiling: '#c084fc',
-    floor: '#22d3ee',
-  },
+/**
+ * Brand-specific accent colors that fall outside the generic semantic palette.
+ * Used by analysis modules (FA / TA / CANSLIM) and other identity surfaces.
+ */
+export const Brand = {
+  /** Vivid green accent used by advisor / scoring modules. */
+  advisor: '#34C85E',
+  /** Faint background tint of the advisor accent (10% alpha). */
+  advisorBgTint: 'rgba(52, 200, 94, 0.1)',
+  /** Google brand blue for sign-in buttons. */
+  google: '#4285F4',
 };
 
-export default Colors;
+

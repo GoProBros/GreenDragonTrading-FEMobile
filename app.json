@@ -26,9 +26,8 @@
       "bundler": "metro"
     },
     "plugins": [
-      "expo-asset",
       "expo-font",
-      "expo-web-browser",
+      "expo-image-picker",
       "@react-native-google-signin/google-signin",
       [
         "expo-notifications",

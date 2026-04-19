@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
@@ -15,7 +15,8 @@ import {
   NewsDetailScreen,
 } from '@/screens';
 import { RootStackParamList, AuthStackParamList } from '@/types';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth } from '@/context';
+import { darkColors, Primary } from '@/constants';
 
 const RootStack = createStackNavigator<RootStackParamList>();
 const AuthStack = createStackNavigator<AuthStackParamList>();
@@ -36,8 +37,8 @@ const RootNavigatorContent: React.FC = () => {
   // This prevents the Auth→Main navigation flip that corrupts Android native stack
   if (isLoading) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#0d0d0d', alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color="#16a34a" />
+      <View style={{ flex: 1, backgroundColor: darkColors.bgScreen, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator size="large" color={Primary[600]} />
       </View>
     );
   }

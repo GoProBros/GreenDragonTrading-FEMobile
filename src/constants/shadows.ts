@@ -52,5 +52,3 @@ export const Shadows = {
     elevation: 8,
   },
 };
-
-export default Shadows;

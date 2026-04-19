@@ -20,15 +20,11 @@ import Svg, { Path } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { useModules } from '@/context';
+import type { Module } from '@/context/ModuleContext';
+import type { RootStackParamList } from '@/types';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - 48) / 2; // 2 columns with padding
-
-interface Module {
-  id: string;
-  name: string;
-  image: number;
-}
 
 const MODULES_WITH_DATA = new Set<string>([
   'global-stock-chart',
@@ -36,6 +32,8 @@ const MODULES_WITH_DATA = new Set<string>([
   'order-matching',
   'heatmap',
   'news',
+  'analysis-report',
+  'financial-report',
 ]);
 
 // Import all images at the top level
@@ -45,7 +43,6 @@ const ModuleImages = {
   'vn-stock-chart': require('../../assets/images/ModulePreviews/vn-stock-chart.png'),
   'global-stock-chart': require('../../assets/images/ModulePreviews/global-stock-chart.png'),
   'financial-report': require('../../assets/images/ModulePreviews/financial-report.png'),
-  'financial-report-pro': require('../../assets/images/ModulePreviews/financial-report-pro.png'),
   'news': require('../../assets/images/ModulePreviews/news.png'),
   'session-info': require('../../assets/images/ModulePreviews/session-info.png'),
   'order-matching': require('../../assets/images/ModulePreviews/order-matching.png'),
@@ -70,9 +67,9 @@ const AVAILABLE_MODULES: Module[] = [
     image: ModuleImages['financial-report'],
   },
   {
-    id: 'financial-report-pro',
-    name: 'Báo cáo tài chính Pro',
-    image: ModuleImages['financial-report-pro'],
+    id: 'analysis-report',
+    name: 'Báo cáo phân tích',
+    image: ModuleImages['analysis-report'],
   },
   {
     id: 'news',
@@ -142,7 +139,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ module, index, onAdd }) => {
           {!imageError ? (
             <Image
               source={module.image}
-              style={{ width: '100%', height: '100%', borderRadius: 8, backgroundColor: '#000000' }}
+              style={{ width: '100%', height: '100%', borderRadius: 8, backgroundColor: Neutral.black }}
               resizeMode="contain"
               onError={() => setImageError(true)}
             />
@@ -197,7 +194,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ module, index, onAdd }) => {
 };
 
 export const AddModuleScreen: React.FC = () => {
-  const navigation = useNavigation<StackNavigationProp<any>>();
+  const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
   const { addModule } = useModules();
 
   const handleAddModule = (module: Module) => {

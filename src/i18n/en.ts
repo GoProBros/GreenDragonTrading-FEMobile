@@ -120,6 +120,7 @@ export const en: Translations = {
     tabNews: 'News',
     tabChart: 'Chart',
     tabAnalysis: 'Analysis',
+    tabFinancial: 'Financials',
     colTicker: 'Ticker',
     colPrice: 'Price',
     colChange: '+/-',
