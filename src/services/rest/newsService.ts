@@ -36,4 +36,5 @@ class NewsService {
   }
 }
 
-export default new NewsService();
+export const newsService = new NewsService();
+export default newsService;

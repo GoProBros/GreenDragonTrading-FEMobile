@@ -1,6 +1,7 @@
 ﻿import React from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
+import type { LinkingOptions } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { MainNavigator } from './MainNavigator';
 import {
@@ -17,6 +18,32 @@ import {
 import { RootStackParamList, AuthStackParamList } from '@/types';
 import { useAuth } from '@/context';
 import { darkColors, Primary } from '@/constants';
+
+const RootStack = createStackNavigator<RootStackParamList>();
+const AuthStack = createStackNavigator<AuthStackParamList>();
+
+const linking: LinkingOptions<RootStackParamList> = {
+  prefixes: ['kafistock://', 'https://kafistock.com'],
+  config: {
+    screens: {
+      Auth: 'auth',
+      Main: {
+        screens: {
+          PriceBoard: 'price-board',
+          AI: 'ai',
+          GroupHub: 'group-hub',
+          Dashboard: 'dashboard',
+        },
+      },
+      StockDetail: 'stock/:ticker',
+      AIChatHistory: 'ai/history',
+      ChatConversation: 'chat/:sessionId',
+      Notification: 'notifications',
+      UserProfile: 'profile',
+      NewsDetail: 'news/:newsId',
+    },
+  },
+};
 
 const RootStack = createStackNavigator<RootStackParamList>();
 const AuthStack = createStackNavigator<AuthStackParamList>();
@@ -65,7 +92,7 @@ const RootNavigatorContent: React.FC = () => {
 
 export const RootNavigator: React.FC = () => {
   return (
-    <NavigationContainer>
+    <NavigationContainer linking={linking}>
       <RootNavigatorContent />
     </NavigationContainer>
   );

@@ -132,7 +132,7 @@
 - **File:** `src/screens/ai/AIScreen.tsx`
 - **Vấn đề:** Session management phức tạp nằm thẳng trong screen component
 - **Fix:** Extract thành `useAIChatSession()` hook
-- [ ] Fixed
+- [x] Fixed
 
 ### M6 — `isSuccess` check không tối ưu cho array rỗng
 - **File:** `src/hooks/priceBoard/useWatchlistApi.ts`
@@ -144,13 +144,13 @@
 - **File:** `src/services/api.ts` + `src/context/AuthContext.tsx`
 - **Vấn đề:** `this.unauthorizedHandler?.()` là optional call — nếu chưa set, user không được điều hướng về Login
 - **Fix:** Đảm bảo AuthProvider luôn set handler ngay khi mount
-- [ ] Fixed
+- [x] Fixed
 
 ### M8 — i18n không nhất quán
 - **File:** Nhiều file trong `src/screens/`
 - **Vấn đề:** Mix giữa hardcode string tiếng Việt và `strings.*` từ i18n system
 - **Fix:** Luôn dùng `strings.path.to.key`, không hardcode UI text
-- [ ] Fixed
+- [x] Fixed
 
 ### M9 — Unsafe cast không có type guard
 - **File:** `src/hooks/auth/useForgotPasswordFlow.ts`
@@ -162,7 +162,7 @@
 - **File:** `src/services/api.ts` (line 12)
 - **Vấn đề:** `EXPO_PUBLIC_API_URL ?? 'https://chung-khoan-api.techleaf.pro'` fallback hardcoded
 - **Fix:** Throw lỗi rõ ràng thay vì fallback im lặng
-- [ ] Fixed
+- [x] Fixed
 
 ---
 
@@ -181,31 +181,29 @@
     {...}
   />
   ```
-- [ ] Fixed
-
-### P2 — Squarify không memo hóa
+- [x] Fixed
 - **File:** `src/components/dashboard/modules/heatmap/squarify.ts` (caller)
 - **Vấn đề:** Tính lại layout mỗi render → heatmap lag
 - **Fix:** `const layout = useMemo(() => squarify(data, rect), [data, rect]);`
-- [ ] Fixed
+- [x] Fixed (đã có useMemo trong useHeatmapData.ts)
 
 ### P3 — Chat history không có pagination
 - **File:** `src/screens/ai/AIChatHistoryScreen.tsx`
 - **Vấn đề:** Load toàn bộ sessions một lần
 - **Fix:** Implement `onEndReached` + cursor-based pagination
-- [ ] Fixed
+- [ ] Fixed — **Blocked**: Backend `GET /chat/sessions` trả về flat array, không support cursor/pageIndex. Cần backend change trước.
 
 ### P4 — Inconsistent export style (service layer)
 - **File:** `src/services/auth/authService.ts` vs `src/services/api.ts`
 - **Vấn đề:** `export default new AuthService()` vs `ApiService.getInstance()` — không nhất quán
 - **Fix:** Chuẩn hóa tất cả service export: `export const xxxService = new XxxService();`
-- [ ] Fixed
+- [x] Fixed
 
 ### P5 — Deep linking chưa được cấu hình
 - **File:** `src/navigation/MainNavigator.tsx`
 - **Vấn đề:** Push notification không thể navigate đến stock/chat cụ thể
 - **Fix:** Thêm `linking` config vào `NavigationContainer`
-- [ ] Fixed
+- [x] Fixed
 
 ---
 

@@ -108,4 +108,5 @@ class SymbolService {
   }
 }
 
-export default new SymbolService();
+export const symbolService = new SymbolService();
+export default symbolService;

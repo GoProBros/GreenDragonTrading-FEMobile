@@ -2,17 +2,17 @@
 export * from './chatService';
 
 // Symbol / Market Data REST
-export { default as symbolService } from './symbolService';
+export { symbolService } from './symbolService';
 export type { ExchangeCode } from './symbolService';
 
 // Watchlist
-export { default as watchlistService } from './watchlistService';
+export { watchlistService } from './watchlistService';
 
 // News
-export { default as newsService } from './newsService';
+export { newsService } from './newsService';
 
 // Heatmap
-export { default as heatmapService } from './heatmapService';
+export { heatmapService } from './heatmapService';
 export type { HeatmapItem, HeatmapData, HeatmapColorType } from './heatmapService';
 
 // Workspace

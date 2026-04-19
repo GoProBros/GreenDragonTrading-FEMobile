@@ -115,4 +115,5 @@ class WatchlistService {
   }
 }
 
-export default new WatchlistService();
+export const watchlistService = new WatchlistService();
+export default watchlistService;

@@ -3,7 +3,7 @@
  * Quản lý trạng thái authentication với backend integration
  */
 
-import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect, useLayoutEffect } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import authService from '@/services/auth';
 import apiService from '@/services/api';
@@ -27,8 +27,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [user, setUser] = useState<UserDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Register unauthorized handler so the API service can trigger logout on token expiry
-  useEffect(() => {
+  // Register unauthorized handler so the API service can trigger logout on token expiry.
+  // useLayoutEffect (top-down, parent-first) ensures the handler is set before any
+  // child component's useEffect can fire API calls.
+  useLayoutEffect(() => {
     apiService.setUnauthorizedHandler(() => {
       setUser(null);
       setIsAuthenticated(false);

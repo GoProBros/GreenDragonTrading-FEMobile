@@ -110,6 +110,14 @@ export const en: Translations = {
     cannotSend: 'Failed to send message.',
     cannotLoad: 'Failed to load AI Chat. Please try again.',
     cannotCreate: 'Failed to create new conversation.',
+    historyTitle: 'Chat History',
+    historySubtitle: (n: number) => `${n} AI conversation${n !== 1 ? 's' : ''}`,
+    untitledSession: 'AI Conversation',
+    historyLoading: 'Loading history...',
+    historyEmpty: 'No conversations yet',
+    historyEmptySubtitle: 'Go back to AI and start a new conversation.',
+    cannotLoadHistory: 'Failed to load chat history.',
+    cannotRefreshHistory: 'Failed to refresh chat history.',
   },
 
   // ─── Price Board ──────────────────────────────────────────────────

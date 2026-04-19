@@ -9,7 +9,11 @@ import { EXPO_PUBLIC_API_URL } from '@env';
 import { nativeNotificationService } from '@/services/notification';
 import notificationHubService from '@/services/notification';
 
-const API_BASE_URL = `${EXPO_PUBLIC_API_URL ?? 'https://chung-khoan-api.techleaf.pro'}/api/v1`;
+const FALLBACK_API_URL = 'https://chung-khoan-api.techleaf.pro';
+if (__DEV__ && !EXPO_PUBLIC_API_URL) {
+  console.warn('[ApiService] EXPO_PUBLIC_API_URL is not set — falling back to hardcoded URL. Set it in your .env file.');
+}
+const API_BASE_URL = `${EXPO_PUBLIC_API_URL ?? FALLBACK_API_URL}/api/v1`;
 
 export class ApiService {
   private static instance: ApiService;

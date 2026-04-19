@@ -18,19 +18,18 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderInsets } from '@/hooks/shared';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
-import * as chatService from '@/services/rest/chatService';
-import type { LocalMessage, ChatSessionListItem } from '@/types/chat';
+import type { LocalMessage } from '@/types/chat';
 import type { RootStackParamList, MainTabParamList } from '@/types';
 import { useTheme } from '@/context';
 import { useLanguage } from '@/context';
 import { Semantic, Gradients, SCROLL_TO_END_DELAY_MS } from '@/constants';
+import { useAIChatSession } from '@/hooks/ai';
 
 import { TypingIndicator, MessageBubble, WelcomeCard } from '@/components/ai';
 
@@ -43,119 +42,40 @@ type AINavProp = CompositeNavigationProp<
 
 export const AIScreen: React.FC = () => {
   const navigation = useNavigation<AINavProp>();
-  const insets = useSafeAreaInsets();
   const headerTop = useHeaderInsets();
   const tabBarHeight = useBottomTabBarHeight();
   const { colors } = useTheme();
   const { strings } = useLanguage();
-  const [sessionId, setSessionId] = useState<number | null>(null);
-  const [sessions, setSessions] = useState<ChatSessionListItem[]>([]);
-  const [messages, setMessages] = useState<LocalMessage[]>([]);
-  const [inputText, setInputText] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isSending, setIsSending] = useState(false);
-  const [isPendingNew, setIsPendingNew] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const flatListRef = useRef<FlatList>(null);
-  const hasHydratedOnceRef = useRef(false);
 
-  const loadSession = async (sid: number) => {
-    const msgs = await chatService.getSessionDetail(sid);
-    setSessionId(sid);
-    setIsPendingNew(false);
-    setMessages(msgs);
-    await chatService.setPreferredAiSessionId(sid);
-  };
-
-  const hydrateSessions = useCallback(async () => {
-    const list = await chatService.getAiSessions();
-    setSessions(list);
-
-    if (list.length > 0) {
-      const preferredSessionId = await chatService.getPreferredAiSessionId();
-      const preferredSession = preferredSessionId
-        ? list.find((session) => session.id === preferredSessionId)
-        : null;
-      const latestSession = [...list].sort(
-        (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-      )[0];
-
-      const nextSessionId = preferredSession?.id ?? latestSession.id;
-      await loadSession(nextSessionId);
-      return;
-    }
-
-    // Match web behavior: pending new chat and create session lazily on first send.
-    setSessionId(null);
-    setIsPendingNew(true);
-    setMessages([]);
-    await chatService.setPreferredAiSessionId(null);
-  }, []);
-
-  // Load sessions on mount
-  useEffect(() => {
-    (async () => {
-      setIsLoading(true);
-      setErrorMessage(null);
-      try {
-        await hydrateSessions();
-      } catch (e) {
-        if (__DEV__) console.error('[AI Chat] init error:', e);
-        setErrorMessage(e instanceof Error ? e.message : strings.ai.cannotLoad);
-      } finally {
-        hasHydratedOnceRef.current = true;
-        setIsLoading(false);
-      }
-    })();
-  }, [hydrateSessions]);
+  const {
+    sessionId,
+    sessions,
+    messages,
+    inputText,
+    setInputText,
+    isLoading,
+    isRefreshing,
+    isSending,
+    isPendingNew,
+    errorMessage,
+    hasHydratedOnce,
+    hydrateSessions,
+    syncOnFocus,
+    handleRefreshSessions,
+    handleNewChat,
+    handleSend,
+  } = useAIChatSession();
 
   useFocusEffect(
     useCallback(() => {
-      if (!hasHydratedOnceRef.current) return undefined;
+      if (!hasHydratedOnce) return undefined;
 
       let isActive = true;
-
-      const syncSessionAfterHistorySelection = async () => {
-        const preferredSessionId = await chatService.getPreferredAiSessionId();
-        if (!isActive || !preferredSessionId || preferredSessionId === sessionId) return;
-
-        setIsLoading(true);
-        setErrorMessage(null);
-        try {
-          await hydrateSessions();
-        } catch (error) {
-          if (__DEV__) console.error('[AI Chat] focus sync error:', error);
-          setErrorMessage(error instanceof Error ? error.message : 'Không thể đồng bộ lịch sử hội thoại.');
-        } finally {
-          if (isActive) {
-            setIsLoading(false);
-          }
-        }
-      };
-
-      void syncSessionAfterHistorySelection();
-
-      return () => {
-        isActive = false;
-      };
-    }, [hydrateSessions, sessionId])
+      void syncOnFocus().then(() => { if (!isActive) return; });
+      return () => { isActive = false; };
+    }, [syncOnFocus, hasHydratedOnce])
   );
-
-  const handleRefreshSessions = useCallback(async () => {
-    if (isRefreshing || isLoading) return;
-
-    setIsRefreshing(true);
-    setErrorMessage(null);
-    try {
-      await hydrateSessions();
-    } catch (e) {
-      if (__DEV__) console.error('[AI Chat] refresh error:', e);
-      setErrorMessage(e instanceof Error ? e.message : 'Không thể làm mới hội thoại.');
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, [hydrateSessions, isLoading, isRefreshing]);
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -163,81 +83,6 @@ export const AIScreen: React.FC = () => {
       setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), SCROLL_TO_END_DELAY_MS);
     }
   }, [messages, isSending]);
-
-  const handleNewChat = async () => {
-    setSessionId(null);
-    setMessages([]);
-    setIsPendingNew(true);
-    setErrorMessage(null);
-    await chatService.setPreferredAiSessionId(null);
-  };
-
-  const handleSend = useCallback(async (text?: string) => {
-    const msg = (text ?? inputText).trim();
-    if (!msg || isSending) return;
-    if (!sessionId && !isPendingNew) return;
-
-    setInputText('');
-    const tempId = Date.now();
-    const tempUserMsg: LocalMessage = { id: tempId, role: 'user', content: msg, createdAt: new Date().toISOString() };
-    setMessages(prev => [...prev, tempUserMsg]);
-    setIsSending(true);
-
-    try {
-      let currentSessionId = sessionId;
-
-      if (isPendingNew) {
-        const sessionTitle = msg.length > 45 ? `${msg.slice(0, 45)}…` : msg;
-        const createdSession = await chatService.createSession(sessionTitle);
-        if (!createdSession) {
-          throw new Error(strings.ai.cannotCreate);
-        }
-
-        const newSession: ChatSessionListItem = {
-          id: createdSession.id,
-          title: sessionTitle,
-          sessionType: createdSession.sessionType,
-          participantCount: 1,
-          creatorName: null,
-          createdBy: createdSession.createdBy,
-          createdAt: createdSession.createdAt,
-          updatedAt: createdSession.updatedAt,
-        };
-
-        setSessions((prev) => [newSession, ...prev]);
-        setSessionId(createdSession.id);
-        setIsPendingNew(false);
-        await chatService.setPreferredAiSessionId(createdSession.id);
-        currentSessionId = createdSession.id;
-      }
-
-      if (!currentSessionId) {
-        throw new Error('Không tìm thấy hội thoại để gửi tin nhắn.');
-      }
-
-      const result = await chatService.sendMessage(currentSessionId, msg);
-      if (result) {
-        setMessages(prev => {
-          const without = prev.filter(m => m.id !== tempId);
-          return [...without, result.userMsg, result.aiMsg];
-        });
-      }
-    } catch (e) {
-      if (__DEV__) console.error('[AI Chat] send error:', e);
-      const fallbackAiMsg: LocalMessage = {
-        id: Date.now() + 1,
-        role: 'assistant',
-        content: strings.ai.cannotAnswer,
-        createdAt: new Date().toISOString(),
-      };
-      setMessages(prev => {
-        const without = prev.filter(m => m.id !== tempId);
-        return [...without, fallbackAiMsg];
-      });
-    } finally {
-      setIsSending(false);
-    }
-  }, [inputText, sessionId, isSending, isPendingNew]);
 
   const renderItem = useCallback(({ item }: { item: LocalMessage }) => (
     <MessageBubble msg={item} />

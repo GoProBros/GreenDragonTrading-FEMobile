@@ -417,6 +417,11 @@ export const PriceBoardScreen: React.FC = () => {
                 className="flex-1"
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={{ paddingBottom: listPaddingBottom }}
+                initialNumToRender={15}
+                maxToRenderPerBatch={15}
+                updateCellsBatchingPeriod={50}
+                windowSize={5}
+                removeClippedSubviews
               />
             ) : (
               <EmptyTickersState

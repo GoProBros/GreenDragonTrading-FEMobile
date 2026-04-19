@@ -83,4 +83,5 @@ class HeatmapService {
 
 }
 
-export default new HeatmapService();
+export const heatmapService = new HeatmapService();
+export default heatmapService;

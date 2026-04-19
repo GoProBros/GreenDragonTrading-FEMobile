@@ -109,6 +109,14 @@ export const vi = {
     cannotSend: 'Không thể gửi tin nhắn.',
     cannotLoad: 'Không thể tải AI Chat. Vui lòng thử lại.',
     cannotCreate: 'Không thể tạo hội thoại mới.',
+    historyTitle: 'Lịch sử hội thoại',
+    historySubtitle: (n: number) => `${n} hội thoại AI`,
+    untitledSession: 'Hội thoại AI',
+    historyLoading: 'Đang tải lịch sử...',
+    historyEmpty: 'Chưa có hội thoại',
+    historyEmptySubtitle: 'Hãy quay lại AI và bắt đầu một cuộc trò chuyện mới.',
+    cannotLoadHistory: 'Không thể tải lịch sử hội thoại.',
+    cannotRefreshHistory: 'Không thể làm mới lịch sử hội thoại.',
   },
 
   // ─── Price Board ──────────────────────────────────────────────────
