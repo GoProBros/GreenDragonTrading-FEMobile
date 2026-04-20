@@ -8,8 +8,7 @@
 
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { setBadgeCount, sendLocalNotification, nativeNotificationService } from '@/services/notification';
+import { setBadgeCount, sendLocalNotification, registerExpoPushToken } from '@/services/notification';
 import notificationHubService from '@/services/notification';
 import { getSystemNotifications } from '@/services/rest';
 import { useAuth } from '@/context/global/AuthContext';
@@ -57,19 +56,18 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   useEffect(() => {
     if (!isAuthenticated) {
       void notificationHubService.disconnect();
-      void nativeNotificationService.stopService();
       setUnreadCount(0);
       seenIdsRef.current.clear();
       return;
     }
 
-    // Connect to the dedicated notification hub with auth token.
+    // Foreground realtime: connect SignalR notification hub for instant in-app delivery.
+    // When app goes background/killed, OS receives notifications via FCM (Expo Push).
     void notificationHubService.connect();
 
-    // Start native foreground service so notifications arrive even when app is killed.
-    void AsyncStorage.getItem('accessToken').then(token => {
-      if (token) void nativeNotificationService.startService(token);
-    });
+    // Register the Expo Push token (FCM under the hood) with the backend so it can
+    // deliver notifications via FCM when the app is backgrounded or killed.
+    void registerExpoPushToken();
 
     // Fetch unread count from REST API immediately after login.
     const fetchInitial = async () => {

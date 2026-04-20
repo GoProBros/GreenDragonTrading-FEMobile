@@ -22,6 +22,7 @@ export type RootStackParamList = {
   Main: undefined;
   Notification: undefined;
   UserProfile: undefined;
+  ChangePassword: undefined;
   AddModule: undefined;
   AIChatHistory: {
     activeSessionId?: number;

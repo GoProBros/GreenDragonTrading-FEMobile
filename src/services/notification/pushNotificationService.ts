@@ -99,6 +99,8 @@ export async function registerExpoPushToken(): Promise<void> {
     const tokenData = await Notifications.getExpoPushTokenAsync({ projectId: EAS_PROJECT_ID });
     const expoPushToken = tokenData.data;
 
+    if (__DEV__) console.log('[PushNotification] Expo Push Token:', expoPushToken);
+
     const res = await apiService.post<void>('/notifications/register-token', { expoPushToken });
     if (!res.isSuccess) {
       if (__DEV__) console.warn('[PushNotification] Failed to register token with backend:', res.message);

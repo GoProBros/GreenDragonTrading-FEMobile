@@ -9,6 +9,7 @@ import {
   Text,
   TouchableOpacity,
   FlatList,
+  ScrollView,
   TextInput,
   ActivityIndicator,
   StyleSheet,
@@ -23,9 +24,11 @@ import type { NewsArticleDto } from '@/types/news';
 
 interface NewsModuleProps {
   onNewsPress?: (article: NewsArticleDto) => void;
+  /** When true, renders a ScrollView instead of FlatList to avoid VirtualizedList nesting warning */
+  embedded?: boolean;
 }
 
-export const NewsModule: React.FC<NewsModuleProps> = ({ onNewsPress }) => {
+export const NewsModule: React.FC<NewsModuleProps> = ({ onNewsPress, embedded = false }) => {
   const { colors } = useTheme();
   const {
     articles,
@@ -119,13 +122,56 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onNewsPress }) => {
       {loading && articles.length === 0 ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={Primary[600]} />
-          <Text style={[styles.loadingText, { color: colors.textMuted }]}>Äang táº£i tin tá»©c...</Text>
+          <Text style={[styles.loadingText, { color: colors.textMuted }]}>Đang tải tin tức...</Text>
         </View>
+      ) : embedded ? (
+        <ScrollView
+          style={styles.list}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={Primary[600]}
+              colors={[Primary[600]]}
+            />
+          }
+          onScroll={({ nativeEvent }) => {
+            const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
+            const isCloseToBottom = layoutMeasurement.height + contentOffset.y >= contentSize.height - 80;
+            if (isCloseToBottom) handleLoadMore();
+          }}
+          scrollEventThrottle={400}
+        >
+          {articles.length === 0 ? renderEmpty() : (
+            <>
+              {articles.map((article, index) => (
+                <View key={String(article.id)}>
+                  {index > 0 && <View style={styles.separator} />}
+                  <NewsItemCard
+                    item={article}
+                    featured={index === 0}
+                    colors={colors}
+                    formatRelativeTime={formatRelativeTime}
+                    onPress={() => onNewsPress?.(article)}
+                  />
+                </View>
+              ))}
+              {loadingMore && (
+                <View style={styles.footerLoader}>
+                  <ActivityIndicator size="small" color={Primary[600]} />
+                </View>
+              )}
+            </>
+          )}
+        </ScrollView>
       ) : (
         <FlatList
           data={articles}
           renderItem={renderItem}
           keyExtractor={keyExtractor}
+          style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
@@ -133,6 +179,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onNewsPress }) => {
           ListFooterComponent={renderFooter}
           onEndReached={handleLoadMore}
           onEndReachedThreshold={0.3}
+          nestedScrollEnabled
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -153,6 +200,9 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onNewsPress }) => {
 
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
+  },
+  list: {
     flex: 1,
   },
   searchContainer: {

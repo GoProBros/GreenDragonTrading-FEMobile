@@ -3,6 +3,7 @@
  * Shared between PriceBoardScreen and its row components.
  */
 
+import { Animated } from 'react-native';
 import { Neutral, Stock } from '@/constants';
 import type { MarketSymbolDto } from '@/types/marketData';
 
@@ -54,9 +55,17 @@ export function areStringArraysEqual(a: string[], b: string[]): boolean {
 /** Format a numeric volume to a compact label: 1,234,567 → "1.23Tr". */
 export function formatVolume(totalVol: number): string {
   if (totalVol >= 1_000_000) return `${(totalVol / 1_000_000).toFixed(2)}Tr`;
-  if (totalVol >= 1_000) return `${(totalVol / 1_000).toFixed(0)}N`;
+  if (totalVol >= 1_000) return `${(totalVol / 1_000).toFixed(0)}K`;
   if (totalVol > 0) return totalVol.toLocaleString();
   return '--';
+}
+
+/** Trigger a short flash on an Animated.Value (opacity 0 → peak → 0). */
+export function triggerFlash(anim: Animated.Value): void {
+  Animated.sequence([
+    Animated.timing(anim, { toValue: 0.32, duration: 60, useNativeDriver: true }),
+    Animated.timing(anim, { toValue: 0, duration: 420, useNativeDriver: true }),
+  ]).start();
 }
 
 /** Format a price change in VND (raw value, not /1000). Adds + sign for positives. */

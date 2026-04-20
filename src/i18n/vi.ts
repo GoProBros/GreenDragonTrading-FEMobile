@@ -62,9 +62,11 @@ export const vi = {
 
   // ─── Subscription labels ───────────────────────────────────────────
   subscription: {
-    premium: 'Premium',
-    pro: 'Pro',
     free: 'Miễn phí',
+    vip: 'VIP',
+    'vip 1': 'VIP 1',
+    'vip 2': 'VIP 2',
+    'vip 3': 'VIP 3',
   },
 
   // ─── GroupHub / Messaging ──────────────────────────────────────────

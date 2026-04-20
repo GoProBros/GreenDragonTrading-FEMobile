@@ -1,6 +1,7 @@
 ﻿/**
  * WatchlistTickerRow — single row in the user watchlist.
- * Same as MarketTickerRow but with a remove button.
+ * Per-cell flash: price+change cells flash on lastPrice change,
+ * vol cell flashes independently on totalVol change.
  */
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -15,6 +16,7 @@ import {
   formatPrice,
   formatPriceChange,
   formatVolume,
+  triggerFlash,
 } from '@/utils/priceBoard';
 
 interface Props {
@@ -28,29 +30,39 @@ export const WatchlistTickerRow = React.memo(({ ticker, onPress, onRemove }: Pro
   const [data, setData] = useState<MarketSymbolDto | undefined>(
     () => marketDataService.getSymbolSnapshot(ticker),
   );
-  const flashUpAnim = useRef(new Animated.Value(0)).current;
-  const flashDownAnim = useRef(new Animated.Value(0)).current;
+
+  // Per-cell flash anims
+  const priceFlashUpAnim = useRef(new Animated.Value(0)).current;
+  const priceFlashDownAnim = useRef(new Animated.Value(0)).current;
+  const volFlashAnim = useRef(new Animated.Value(0)).current;
+
   const prevPriceRef = useRef<number | undefined>(undefined);
+  const prevVolRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     const snapshot = marketDataService.getSymbolSnapshot(ticker);
     setData(snapshot);
     prevPriceRef.current = snapshot?.lastPrice;
+    prevVolRef.current = snapshot?.totalVol;
 
-    return marketDataService.onTickerData(ticker, (newData) => {
-      const prev = prevPriceRef.current;
-      const next = newData.lastPrice;
-      if (prev !== undefined && next !== prev) {
-        const targetAnim = next > prev ? flashUpAnim : flashDownAnim;
-        Animated.sequence([
-          Animated.timing(targetAnim, { toValue: 0.25, duration: 60, useNativeDriver: true }),
-          Animated.timing(targetAnim, { toValue: 0, duration: 400, useNativeDriver: true }),
-        ]).start();
+    return marketDataService.onTickerData(ticker, (next) => {
+      const prevPrice = prevPriceRef.current;
+      const prevVol = prevVolRef.current;
+      const nextPrice = next.lastPrice;
+      const nextVol = next.totalVol;
+
+      if (prevPrice !== undefined && nextPrice !== undefined && nextPrice !== prevPrice) {
+        triggerFlash(nextPrice > prevPrice ? priceFlashUpAnim : priceFlashDownAnim);
       }
-      prevPriceRef.current = next;
-      setData(newData);
+      if (prevVol !== undefined && nextVol !== undefined && nextVol !== prevVol) {
+        triggerFlash(volFlashAnim);
+      }
+
+      prevPriceRef.current = nextPrice;
+      prevVolRef.current = nextVol;
+      setData(next);
     });
-  }, [ticker, flashUpAnim, flashDownAnim]);
+  }, [ticker, priceFlashUpAnim, priceFlashDownAnim, volFlashAnim]);
 
   const priceColor = calcPriceColor(data);
   const priceText = formatPrice(data?.lastPrice);
@@ -59,33 +71,39 @@ export const WatchlistTickerRow = React.memo(({ ticker, onPress, onRemove }: Pro
 
   return (
     <TouchableOpacity
-      style={{ borderBottomWidth: 1, borderBottomColor: colors.borderFaint, overflow: 'hidden' }}
+      style={{ borderBottomWidth: 1, borderBottomColor: colors.borderFaint }}
       onPress={() => onPress(ticker)}
       activeOpacity={0.7}
     >
-      <Animated.View
-        pointerEvents="none"
-        style={{
-          ...StyleSheet.absoluteFillObject,
-          backgroundColor: Stock.increase,
-          opacity: flashUpAnim,
-        }}
-      />
-      <Animated.View
-        pointerEvents="none"
-        style={{
-          ...StyleSheet.absoluteFillObject,
-          backgroundColor: Stock.decrease,
-          opacity: flashDownAnim,
-        }}
-      />
-      <View className="flex-row items-center px-4 py-3.5">
-        <Text className="flex-1 text-[14px] font-bold" style={{ color: priceColor }}>{ticker}</Text>
-        <Text className="flex-1 text-[14px] font-semibold text-right" style={{ color: priceColor }}>{priceText}</Text>
-        <Text className="flex-1 text-[13px] font-semibold text-center" style={{ color: priceColor }}>{changeText}</Text>
-        <Text className="flex-[1.2] text-[13px] text-right" style={{ color: colors.textMuted }}>{volText}</Text>
+      <View style={styles.row}>
+        {/* Ticker — no flash */}
+        <View style={styles.tickerCell}>
+          <Text style={[styles.tickerText, { color: priceColor }]}>{ticker}</Text>
+        </View>
+
+        {/* Giá khớp */}
+        <View style={styles.priceCell}>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: Stock.increase, opacity: priceFlashUpAnim }]} />
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: Stock.decrease, opacity: priceFlashDownAnim }]} />
+          <Text style={[styles.priceText, { color: priceColor }]}>{priceText}</Text>
+        </View>
+
+        {/* +/- */}
+        <View style={styles.changeCell}>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: Stock.increase, opacity: priceFlashUpAnim }]} />
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: Stock.decrease, opacity: priceFlashDownAnim }]} />
+          <Text style={[styles.changeText, { color: priceColor }]}>{changeText}</Text>
+        </View>
+
+        {/* Tổng KL */}
+        <View style={styles.volCell}>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: Stock.increase, opacity: volFlashAnim }]} />
+          <Text style={[styles.volText, { color: colors.textSecondary }]}>{volText}</Text>
+        </View>
+
+        {/* Remove button */}
         <TouchableOpacity
-          className="w-[30px] items-center justify-center ml-2"
+          style={styles.removeBtn}
           onPress={(e) => { e.stopPropagation(); onRemove(ticker); }}
         >
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
@@ -98,3 +116,16 @@ export const WatchlistTickerRow = React.memo(({ ticker, onPress, onRemove }: Pro
 });
 
 WatchlistTickerRow.displayName = 'WatchlistTickerRow';
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'stretch' },
+  tickerCell: { flex: 1, justifyContent: 'center', paddingVertical: 14, paddingLeft: 16 },
+  tickerText: { fontSize: 14, fontWeight: '700' },
+  priceCell: { flex: 1, alignItems: 'flex-end', justifyContent: 'center', overflow: 'hidden', paddingVertical: 14 },
+  changeCell: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', paddingVertical: 14 },
+  volCell: { flex: 1.2, alignItems: 'flex-end', justifyContent: 'center', overflow: 'hidden', paddingVertical: 14 },
+  priceText: { fontSize: 14, fontWeight: '600' },
+  changeText: { fontSize: 13, fontWeight: '600' },
+  volText: { fontSize: 13, fontWeight: '600' },
+  removeBtn: { width: 30, alignItems: 'center', justifyContent: 'center', marginLeft: 8, paddingRight: 16 },
+});

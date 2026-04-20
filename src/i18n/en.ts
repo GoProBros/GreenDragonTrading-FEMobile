@@ -63,9 +63,11 @@ export const en: Translations = {
 
   // ─── Subscription labels ───────────────────────────────────────────
   subscription: {
-    premium: 'Premium',
-    pro: 'Pro',
     free: 'Free',
+    vip: 'VIP',
+    'vip 1': 'VIP 1',
+    'vip 2': 'VIP 2',
+    'vip 3': 'VIP 3',
   },
 
   // ─── GroupHub / Messaging ──────────────────────────────────────────

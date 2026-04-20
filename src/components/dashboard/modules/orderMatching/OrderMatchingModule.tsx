@@ -122,7 +122,7 @@ export const OrderMatchingModule: React.FC = () => {
     <View style={{ borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' }}>
       <View style={{ alignItems: 'center', paddingTop: 12, paddingBottom: 8 }}>
         <View style={{ backgroundColor: Stock.increase, borderRadius: 20, paddingHorizontal: 20, paddingVertical: 4 }}>
-          <Text style={{ color: '#000', fontWeight: '800', fontSize: 13, letterSpacing: 0.5 }}>Khop Lenh</Text>
+          <Text style={{ color: '#000', fontWeight: '800', fontSize: 13, letterSpacing: 0.5 }}>Khớp Lệnh</Text>
         </View>
       </View>
 
@@ -143,7 +143,7 @@ export const OrderMatchingModule: React.FC = () => {
             value={inputText}
             onChangeText={handleSearchInput}
             onSubmitEditing={() => { const t = inputText.trim(); if (t) selectTicker(t); }}
-            placeholder="Nhap ma CK"
+            placeholder="Nhập mã CK"
             placeholderTextColor={Neutral.gray600}
             autoCapitalize="characters"
             returnKeyType="search"
@@ -186,17 +186,17 @@ export const OrderMatchingModule: React.FC = () => {
         borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)',
       }}>
         <View style={{ alignItems: 'center', flex: 1 }}>
-          <Text style={{ color: Neutral.gray500, fontSize: 9, textTransform: 'uppercase', letterSpacing: 0.5 }}>KL Khop</Text>
+          <Text style={{ color: Neutral.gray500, fontSize: 9, textTransform: 'uppercase', letterSpacing: 0.5 }}>KL Khớp</Text>
           <Text style={{ color: Neutral.gray200, fontSize: 13, fontWeight: '700', marginTop: 1 }}>{fmtVol(totalVol)}</Text>
         </View>
         <View style={{ width: 1, backgroundColor: 'rgba(255,255,255,0.07)', marginVertical: 2 }} />
         <View style={{ alignItems: 'center', flex: 1 }}>
-          <Text style={{ color: Neutral.gray500, fontSize: 9, textTransform: 'uppercase', letterSpacing: 0.5 }}>Gia Tri</Text>
+          <Text style={{ color: Neutral.gray500, fontSize: 9, textTransform: 'uppercase', letterSpacing: 0.5 }}>Giá Trị</Text>
           <Text style={{ color: Neutral.gray200, fontSize: 13, fontWeight: '700', marginTop: 1 }}>{fmtVal(totalVal)}</Text>
         </View>
         <View style={{ width: 1, backgroundColor: 'rgba(255,255,255,0.07)', marginVertical: 2 }} />
         <View style={{ alignItems: 'center', flex: 1 }}>
-          <Text style={{ color: Neutral.gray500, fontSize: 9, textTransform: 'uppercase', letterSpacing: 0.5 }}>Tham Chieu</Text>
+          <Text style={{ color: Neutral.gray500, fontSize: 9, textTransform: 'uppercase', letterSpacing: 0.5 }}>Tham Chiếu</Text>
           <Text style={{ color: Stock.reference, fontSize: 13, fontWeight: '700', marginTop: 1 }}>
             {refPrice > 0 ? fmtPrice(refPrice) : '--'}
           </Text>
@@ -207,17 +207,17 @@ export const OrderMatchingModule: React.FC = () => {
         flexDirection: 'row', paddingHorizontal: MODULE_PADDING,
         paddingTop: 8, paddingBottom: 4,
       }}>
-        <Text style={{ width: 74, fontSize: 10, color: Neutral.gray500, fontWeight: '600', textTransform: 'uppercase', paddingLeft: 4 }}>Thoi gian</Text>
-        <Text style={{ flex: 1, fontSize: 10, color: Neutral.gray500, fontWeight: '600', textTransform: 'uppercase', textAlign: 'center' }}>Gia</Text>
+        <Text style={{ width: 74, fontSize: 10, color: Neutral.gray500, fontWeight: '600', textTransform: 'uppercase', paddingLeft: 4 }}>Thời gian</Text>
+        <Text style={{ flex: 1, fontSize: 10, color: Neutral.gray500, fontWeight: '600', textTransform: 'uppercase', textAlign: 'center' }}>Giá</Text>
         <Text style={{ flex: 1, fontSize: 10, color: Neutral.gray500, fontWeight: '600', textTransform: 'uppercase', textAlign: 'center' }}>KL</Text>
-        <Text style={{ width: 44, fontSize: 10, color: Neutral.gray500, fontWeight: '600', textTransform: 'uppercase', textAlign: 'right', paddingRight: 4 }}>Lenh</Text>
+        <Text style={{ width: 44, fontSize: 10, color: Neutral.gray500, fontWeight: '600', textTransform: 'uppercase', textAlign: 'right', paddingRight: 4 }}>Lệnh</Text>
       </View>
 
       <View style={{ paddingHorizontal: MODULE_PADDING, paddingBottom: MODULE_PADDING, height: 320 }}>
         {trades.length === 0 ? (
           <View style={{ paddingVertical: 24, alignItems: 'center' }}>
             <Text style={{ color: Neutral.gray500, fontSize: 12 }}>
-              {isConnected ? `Cho lenh khop cua ${ticker}...` : 'Dang ket noi...'}
+              {isConnected ? `Chờ lệnh khớp của ${ticker}...` : 'Đang kết nối...'}
             </Text>
           </View>
         ) : (

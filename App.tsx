@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
-import { StatusBar, ScrollView } from 'react-native';
+import { StatusBar, ScrollView, Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import * as Notifications from 'expo-notifications';
 import {
   ThemeProvider,
   LanguageProvider,
@@ -32,6 +33,18 @@ if (ScrollViewMutable.defaultProps) {
 export default function App() {
   useEffect(() => {
     void setupPushNotifications();
+
+    // When the user taps a push notification (background or killed), the payload
+    // may carry `data.url` (e.g. "kafistock://stock/VCB"). Hand it off to the
+    // OS Linking layer; React Navigation's `linking` config will route it.
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const url = response.notification.request.content.data?.url;
+      if (typeof url === 'string' && url.length > 0) {
+        void Linking.openURL(url).catch(() => {});
+      }
+    });
+
+    return () => sub.remove();
   }, []);
 
   return (

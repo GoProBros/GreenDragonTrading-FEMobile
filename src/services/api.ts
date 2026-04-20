@@ -6,8 +6,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiResponse } from '@/types/auth';
 import { EXPO_PUBLIC_API_URL } from '@env';
-import { nativeNotificationService } from '@/services/notification';
-import notificationHubService from '@/services/notification';
+import notificationHubService from '@/services/notification/notificationHubService';
 
 const FALLBACK_API_URL = 'https://chung-khoan-api.techleaf.pro';
 if (__DEV__ && !EXPO_PUBLIC_API_URL) {
@@ -99,8 +98,6 @@ export class ApiService {
         ]);
         
         this.accessToken = newAccessToken;
-        // Sync new token into the Android foreground service so polling stays authenticated.
-        void nativeNotificationService.updateToken(newAccessToken);
         // Reconnect SignalR notification hub immediately with the refreshed token.
         notificationHubService.reconnectAfterTokenRefresh();
         if (__DEV__) console.log('Token refreshed successfully');

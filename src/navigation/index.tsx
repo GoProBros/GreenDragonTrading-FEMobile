@@ -9,6 +9,7 @@ import {
   RegisterScreen,
   NotificationScreen,
   UserProfileScreen,
+  ChangePasswordScreen,
   AddModuleScreen,
   StockDetailScreen,
   AIChatHistoryScreen,
@@ -45,9 +46,6 @@ const linking: LinkingOptions<RootStackParamList> = {
   },
 };
 
-const RootStack = createStackNavigator<RootStackParamList>();
-const AuthStack = createStackNavigator<AuthStackParamList>();
-
 const AuthNavigator: React.FC = () => {
   return (
     <AuthStack.Navigator screenOptions={{ headerShown: false }}>
@@ -79,6 +77,7 @@ const RootNavigatorContent: React.FC = () => {
           <RootStack.Screen name="Main" component={MainNavigator} />
           <RootStack.Screen name="Notification" component={NotificationScreen} />
           <RootStack.Screen name="UserProfile" component={UserProfileScreen} />
+          <RootStack.Screen name="ChangePassword" component={ChangePasswordScreen} />
           <RootStack.Screen name="AddModule" component={AddModuleScreen} />
           <RootStack.Screen name="AIChatHistory" component={AIChatHistoryScreen} />
           <RootStack.Screen name="StockDetail" component={StockDetailScreen} />

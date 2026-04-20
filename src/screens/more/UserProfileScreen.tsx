@@ -8,7 +8,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Modal,
   TextInput,
   View,
   Text,
@@ -21,11 +20,11 @@ import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import { Primary, Neutral, Semantic, darkColors, Gradients } from '@/constants';
+
 import Svg, { Path, Circle } from 'react-native-svg';
 import { useAuth, useTheme } from '@/context';
 import { useLanguage } from '@/context';
 import { LogoutConfirmDialog } from '@/components/more';
-import authService from '@/services/auth/authService';
 import { userService } from '@/services/rest';
 import { EXPO_PUBLIC_API_URL } from '@env';
 
@@ -34,209 +33,6 @@ const API_ORIGIN = EXPO_PUBLIC_API_URL ?? 'https://chung-khoan-api.techleaf.pro'
 function avatarDownloadUrl(userId: string, bust: number): string {
   return `${API_ORIGIN}/api/v1/files/download?category=3&entityId=${userId}&t=${bust}`;
 }
-
-// ─── ChangePasswordModal ───────────────────────────────────────────────────────
-
-interface ChangePasswordModalProps {
-  visible: boolean;
-  email: string;
-  onClose: () => void;
-}
-
-const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ visible, email, onClose }) => {
-  const { colors } = useTheme();
-  const [step, setStep] = useState<1 | 2>(1);
-  const [sending, setSending] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState(false);
-
-  const reset = useCallback(() => {
-    setStep(1);
-    setSending(false);
-    setSaving(false);
-    setOtpCode('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setError('');
-    setSuccess(false);
-  }, []);
-
-  const handleClose = () => { reset(); onClose(); };
-
-  const handleSendOtp = async () => {
-    setError('');
-    setSending(true);
-    try {
-      const res = await authService.forgotPassword({ email });
-      if (res.isSuccess) {
-        setStep(2);
-      } else {
-        setError(res.message || 'Không thể gửi mã OTP');
-      }
-    } catch {
-      setError('Lỗi kết nối. Vui lòng thử lại.');
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const handleResetPassword = async () => {
-    setError('');
-    if (!otpCode.trim()) { setError('Vui lòng nhập mã OTP'); return; }
-    if (newPassword.length < 6) { setError('Mật khẩu mới phải có ít nhất 6 ký tự'); return; }
-    if (newPassword !== confirmPassword) { setError('Mật khẩu xác nhận không khớp'); return; }
-    setSaving(true);
-    try {
-      const res = await authService.resetPassword({ email, resetToken: otpCode.trim(), newPassword });
-      if (res.isSuccess) {
-        setSuccess(true);
-      } else {
-        setError(res.message || 'Đặt lại mật khẩu thất bại');
-      }
-    } catch {
-      setError('Lỗi kết nối. Vui lòng thử lại.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const inputStyle = {
-    backgroundColor: colors.bgSubtle,
-    borderColor: colors.borderMedium,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: colors.textPrimary,
-    fontSize: 14,
-    marginBottom: 12,
-  } as const;
-
-  return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
-      <View style={{ flex: 1, backgroundColor: colors.bgScreen }}>
-        {/* Header */}
-        <View style={{
-          flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-          paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12,
-          borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
-        }}>
-          <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: '700' }}>Đổi mật khẩu</Text>
-          <TouchableOpacity onPress={handleClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-              <Path d="M6 18L18 6M6 6l12 12" stroke={colors.textMuted} strokeWidth="2" strokeLinecap="round" />
-            </Svg>
-          </TouchableOpacity>
-        </View>
-
-        <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
-          {success ? (
-            <View style={{ alignItems: 'center', paddingTop: 40, gap: 16 }}>
-              <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(34,197,94,0.15)', alignItems: 'center', justifyContent: 'center' }}>
-                <Svg width={32} height={32} viewBox="0 0 24 24" fill="none">
-                  <Path d="M5 13l4 4L19 7" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                </Svg>
-              </View>
-              <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: '700' }}>Đổi mật khẩu thành công!</Text>
-              <Text style={{ color: colors.textMuted, fontSize: 13, textAlign: 'center' }}>
-                Mật khẩu của bạn đã được cập nhật.
-              </Text>
-              <TouchableOpacity
-                onPress={handleClose}
-                style={{ marginTop: 8, backgroundColor: Primary[600], borderRadius: 12, paddingVertical: 13, paddingHorizontal: 32 }}
-              >
-                <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>Đóng</Text>
-              </TouchableOpacity>
-            </View>
-          ) : step === 1 ? (
-            <>
-              <Text style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 20, lineHeight: 20 }}>
-                Mã OTP sẽ được gửi đến email của bạn. Sau khi nhận được mã, nhập mã cùng mật khẩu mới để xác nhận.
-              </Text>
-              <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 6 }}>
-                Email
-              </Text>
-              <View style={[inputStyle, { marginBottom: 20, opacity: 0.6 }]}>
-                <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{email}</Text>
-              </View>
-              {!!error && (
-                <Text style={{ color: Semantic.danger, fontSize: 12, marginBottom: 12 }}>{error}</Text>
-              )}
-              <TouchableOpacity
-                onPress={handleSendOtp}
-                disabled={sending}
-                style={{ backgroundColor: Primary[600], borderRadius: 12, paddingVertical: 14, alignItems: 'center' }}
-              >
-                {sending
-                  ? <ActivityIndicator color="#fff" size="small" />
-                  : <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>Gửi mã OTP</Text>}
-              </TouchableOpacity>
-            </>
-          ) : (
-            <>
-              <Text style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 20, lineHeight: 20 }}>
-                Nhập mã OTP đã được gửi đến <Text style={{ fontWeight: '700', color: Primary[400] }}>{email}</Text> và mật khẩu mới.
-              </Text>
-              <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 6 }}>
-                Mã OTP
-              </Text>
-              <TextInput
-                style={inputStyle}
-                value={otpCode}
-                onChangeText={setOtpCode}
-                placeholder="Nhập mã OTP"
-                placeholderTextColor={colors.textMuted}
-                keyboardType="default"
-                autoCapitalize="none"
-              />
-              <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 6 }}>
-                Mật khẩu mới
-              </Text>
-              <TextInput
-                style={inputStyle}
-                value={newPassword}
-                onChangeText={setNewPassword}
-                placeholder="Ít nhất 6 ký tự"
-                placeholderTextColor={colors.textMuted}
-                secureTextEntry
-              />
-              <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 6 }}>
-                Xác nhận mật khẩu
-              </Text>
-              <TextInput
-                style={inputStyle}
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-                placeholder="Nhập lại mật khẩu mới"
-                placeholderTextColor={colors.textMuted}
-                secureTextEntry
-              />
-              {!!error && (
-                <Text style={{ color: Semantic.danger, fontSize: 12, marginBottom: 12 }}>{error}</Text>
-              )}
-              <TouchableOpacity
-                onPress={handleResetPassword}
-                disabled={saving}
-                style={{ backgroundColor: Primary[600], borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginBottom: 12 }}
-              >
-                {saving
-                  ? <ActivityIndicator color="#fff" size="small" />
-                  : <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>Đặt lại mật khẩu</Text>}
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => { setStep(1); setError(''); }} style={{ alignItems: 'center' }}>
-                <Text style={{ color: colors.textMuted, fontSize: 13 }}>← Gửi lại OTP</Text>
-              </TouchableOpacity>
-            </>
-          )}
-        </ScrollView>
-      </View>
-    </Modal>
-  );
-};
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -320,7 +116,6 @@ export const UserProfileScreen: React.FC = () => {
   const { colors, isDark, toggleTheme } = useTheme();
   const { strings, locale, setLocale } = useLanguage();
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
-  const [showChangePassword, setShowChangePassword] = useState(false);
   const [avatarBust, setAvatarBust] = useState(Date.now());
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -373,8 +168,10 @@ export const UserProfileScreen: React.FC = () => {
   const roleLabel = (roleKey && roleKey in strings.role) ? strings.role[roleKey as keyof typeof strings.role] : strings.role.user;
   const roleColors = getRoleColors(user?.role);
 
-  const subKey = user?.subscriptionLevel?.toLowerCase() as 'premium' | 'pro' | 'free' | undefined;
-  const subscriptionLabel = (subKey && subKey in strings.subscription) ? strings.subscription[subKey as keyof typeof strings.subscription] : strings.subscription.free;
+  const subscriptionKey = user?.subscriptionLevel?.toLowerCase();
+  const subscriptionLabel = subscriptionKey
+    ? ((strings.subscription as Record<string, string>)[subscriptionKey] ?? user.subscriptionLevel)
+    : strings.subscription.free;
 
   const displayName = user?.fullName ?? strings.profile.defaultUser;
   const displayEmail = user?.email ?? '';
@@ -614,7 +411,7 @@ export const UserProfileScreen: React.FC = () => {
             {/* ── Bảo mật ── */}
             <SectionCard title="Bảo mật">
               <TouchableOpacity
-                onPress={() => setShowChangePassword(true)}
+                onPress={() => navigation.navigate('ChangePassword')}
                 style={{
                   flexDirection: 'row', alignItems: 'center',
                   paddingVertical: 14, paddingHorizontal: 16,
@@ -673,12 +470,6 @@ export const UserProfileScreen: React.FC = () => {
         onConfirm={handleLogout}
         onCancel={() => setShowLogoutDialog(false)}
         isLoading={isLoading}
-      />
-
-      <ChangePasswordModal
-        visible={showChangePassword}
-        email={user?.email ?? ''}
-        onClose={() => setShowChangePassword(false)}
       />
     </>
   );
