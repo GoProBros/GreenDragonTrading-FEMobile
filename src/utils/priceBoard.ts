@@ -55,7 +55,7 @@ export function areStringArraysEqual(a: string[], b: string[]): boolean {
 /** Format a numeric volume to a compact label: 1,234,567 → "1.23Tr". */
 export function formatVolume(totalVol: number): string {
   if (totalVol >= 1_000_000) return `${(totalVol / 1_000_000).toFixed(2)}Tr`;
-  if (totalVol >= 1_000) return `${(totalVol / 1_000).toFixed(0)}K`;
+  if (totalVol >= 1_000) return `${(totalVol / 1_000).toFixed(0)}N`;
   if (totalVol > 0) return totalVol.toLocaleString();
   return '--';
 }

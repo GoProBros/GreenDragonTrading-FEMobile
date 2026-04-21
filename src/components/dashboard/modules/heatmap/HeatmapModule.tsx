@@ -32,13 +32,6 @@ const HEATMAP_H = 460;
 
 const ALL_MARKET_OPTION: { value: IndexFilter; label: string } = { value: null, label: 'Toàn thị trường' };
 
-const EXCHANGE_OPTIONS: { value: ExchangeType | null; label: string }[] = [
-  { value: null, label: 'Tất cả' },
-  { value: 'HSX', label: 'HOSE' },
-  { value: 'HNX', label: 'HNX' },
-  { value: 'UPCOM', label: 'UPCOM' },
-];
-
 const fmtPrice = (v: number): string => (v > 0 ? (v / 1000).toFixed(2) : '--');
 const fmtPct = (v: number): string => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`;
 
@@ -46,7 +39,7 @@ export const HeatmapModule: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const { watchlists, fetchWatchlists } = useWatchlist();
 
-  const [exchange, setExchange] = useState<ExchangeType | null>(null);
+  const [exchange] = useState<ExchangeType | null>(null);
   const [indexFilter, setIndexFilter] = useState<IndexFilter>('VN30');
   const [indexOptions, setIndexOptions] = useState<{ value: IndexFilter; label: string }[]>([ALL_MARKET_OPTION]);
 
@@ -70,7 +63,6 @@ export const HeatmapModule: React.FC = () => {
   const [isLoadingWl, setIsLoadingWl] = useState(false);
 
   const [showIndexModal, setShowIndexModal] = useState(false);
-  const [showExchangeModal, setShowExchangeModal] = useState(false);
   const [showSectorModal, setShowSectorModal] = useState(false);
   const [showWatchlistModal, setShowWatchlistModal] = useState(false);
 
@@ -91,14 +83,6 @@ export const HeatmapModule: React.FC = () => {
   // Reset transient state whenever filter changes.
   const handleIndexChange = useCallback((v: IndexFilter) => {
     setIndexFilter(v);
-    setSelectedItem(null);
-    setActiveSector(null);
-    setActiveWatchlistId(null);
-    setWatchlistTickers(null);
-  }, []);
-
-  const handleExchangeChange = useCallback((v: ExchangeType | null) => {
-    setExchange(v);
     setSelectedItem(null);
     setActiveSector(null);
     setActiveWatchlistId(null);
@@ -176,11 +160,6 @@ export const HeatmapModule: React.FC = () => {
           flex={false}
         />
         <FilterButton
-          label={EXCHANGE_OPTIONS.find((o) => o.value === exchange)?.label ?? 'Tất cả'}
-          active={!!exchange}
-          onPress={() => setShowExchangeModal(true)}
-        />
-        <FilterButton
           label={activeSector ?? 'Tất cả ngành'}
           active={!!activeSector}
           onPress={() => setShowSectorModal(true)}
@@ -215,15 +194,6 @@ export const HeatmapModule: React.FC = () => {
         selected={indexFilter}
         onSelect={handleIndexChange}
         onClose={() => setShowIndexModal(false)}
-      />
-
-      <HeatmapPickerModal
-        visible={showExchangeModal}
-        title="Chọn sàn"
-        options={EXCHANGE_OPTIONS}
-        selected={exchange}
-        onSelect={handleExchangeChange}
-        onClose={() => setShowExchangeModal(false)}
       />
 
       <HeatmapPickerModal

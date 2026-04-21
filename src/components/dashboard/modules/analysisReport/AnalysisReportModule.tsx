@@ -23,6 +23,16 @@ import { EXPO_PUBLIC_API_URL } from '@env';
 import { Primary, Stock } from '@/constants';
 import { useTheme } from '@/context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+
+/** Safe wrapper — returns 0 when rendered outside a Bottom Tab Navigator. */
+function useSafeBottomTabBarHeight(): number {
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    return useBottomTabBarHeight();
+  } catch {
+    return 0;
+  }
+}
 import { analysisReportService } from '@/services/rest';
 import type { AnalysisReport, AnalysisReportCategory, AnalysisReportSource } from '@/types/analysisReport';
 
@@ -275,7 +285,7 @@ const MetaItem: React.FC<{ label: string; value: string; colors: ReturnType<type
 
 export const AnalysisReportModule: React.FC = () => {
   const { colors } = useTheme();
-  const tabBarHeight = useBottomTabBarHeight();
+  const tabBarHeight = useSafeBottomTabBarHeight();
 
   const [reports, setReports] = useState<AnalysisReport[]>([]);
   const [allSources, setAllSources] = useState<AnalysisReportSource[]>([]);
@@ -403,7 +413,13 @@ export const AnalysisReportModule: React.FC = () => {
           )}
           showsVerticalScrollIndicator={false}
           nestedScrollEnabled
-          contentContainerStyle={reports.length === 0 ? styles.emptyContainer : { paddingBottom: tabBarHeight + 8 }}
+          contentContainerStyle={reports.length === 0 ? styles.emptyContainer : { paddingBottom: 8 }}
+          onEndReached={() => {
+            if (hasMore && !loadingMore) {
+              void fetchPage(pageIndex + 1, true, searchTerm, sourceFilter);
+            }
+          }}
+          onEndReachedThreshold={0.3}
           ListEmptyComponent={
             <View style={styles.centered}>
               <Text style={[styles.emptyText, { color: colors.textMuted }]}>
@@ -412,20 +428,11 @@ export const AnalysisReportModule: React.FC = () => {
             </View>
           }
           ListFooterComponent={
-            hasMore ? (
-              <TouchableOpacity
-                style={[styles.loadMore, { borderTopColor: colors.borderFaint }]}
-                onPress={() => void fetchPage(pageIndex + 1, true, searchTerm, sourceFilter)}
-                disabled={loadingMore}
-                activeOpacity={0.7}
-              >
-                {loadingMore ? (
-                  <Spinner size={16} color={colors.textMuted} />
-                ) : (
-                  <Text style={[styles.loadMoreText, { color: colors.textMuted }]}>Tải thêm...</Text>
-                )}
-              </TouchableOpacity>
-            ) : reports.length > 0 ? (
+            loadingMore ? (
+              <View style={[styles.loadMore, { borderTopColor: colors.borderFaint }]}>
+                <Spinner size={16} color={colors.textMuted} />
+              </View>
+            ) : reports.length > 0 && !hasMore ? (
               <Text style={[styles.footerText, { color: colors.textMuted }]}>
                 Đã hiển thị tất cả {reports.length} báo cáo
               </Text>

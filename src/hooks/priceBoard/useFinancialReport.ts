@@ -226,9 +226,9 @@ export interface UseFinancialReportReturn {
 
 const PAGE_SIZE = 4;
 
-export function useFinancialReport(): UseFinancialReportReturn {
-  const [ticker, setTicker] = useState('VCB');
-  const [inputText, setInputText] = useState('VCB');
+export function useFinancialReport(initialTicker = 'VCB'): UseFinancialReportReturn {
+  const [ticker, setTicker] = useState(initialTicker);
+  const [inputText, setInputText] = useState(initialTicker);
   const [searchResults, setSearchResults] = useState<SimpleSymbolDto[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

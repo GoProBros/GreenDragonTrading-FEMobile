@@ -3,7 +3,7 @@
  */
 
 import React, { useCallback } from 'react';
-import { View, Text, StatusBar, FlatList, TouchableOpacity } from 'react-native';
+import { View, Text, StatusBar, ScrollView, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
@@ -20,10 +20,13 @@ import { useHeaderInsets } from '@/hooks/shared';
 import { useWorkspaceModal } from '@/hooks/dashboard';
 import {
   GlobalStockChartModule,
+  VNStockChartModule,
   NewsModule,
   SessionInfoModule,
   OrderMatchingModule,
   HeatmapModule,
+  FinancialReportModule,
+  AnalysisReportModule,
 } from '@/components/dashboard/modules';
 import { WorkspaceSwitcherModal } from '@/components/dashboard';
 import type { RootStackParamList, MainTabParamList } from '@/types';
@@ -75,8 +78,8 @@ export const DashboardScreen: React.FC = () => {
     [navigation],
   );
 
-  const renderModuleItem = useCallback(({ item }: { item: Module }) => (
-    <View className="rounded-xl overflow-hidden mb-3" style={{ backgroundColor: colors.bgSubtle, borderWidth: 1, borderColor: colors.borderSubtle }}>
+  const renderModuleItem = useCallback((item: Module) => (
+    <View key={item.id} className="rounded-xl overflow-hidden mb-3" style={{ backgroundColor: colors.bgSubtle, borderWidth: 1, borderColor: colors.borderSubtle }}>
       <View className="flex-row items-center justify-between p-3" style={{ borderBottomWidth: 1, borderBottomColor: colors.borderFaint }}>
         <Text className="text-[15px] font-semibold" style={{ color: colors.textPrimary }}>{item.name}</Text>
         <TouchableOpacity onPress={() => removeModule(item.id)} className="w-8 h-8 items-center justify-center">
@@ -87,9 +90,16 @@ export const DashboardScreen: React.FC = () => {
       </View>
       <View className="px-3 pb-3">
         {item.id === 'global-stock-chart' ? <GlobalStockChartModule />
+          : item.id === 'vn-stock-chart' ? <VNStockChartModule />
           : item.id === 'session-info' ? <SessionInfoModule />
           : item.id === 'order-matching' ? <OrderMatchingModule />
           : item.id === 'heatmap' ? <HeatmapModule />
+          : item.id === 'financial-report' ? <FinancialReportModule />
+          : item.id === 'analysis-report' ? (
+            <View style={{ height: 560 }}>
+              <AnalysisReportModule />
+            </View>
+          )
           : item.id === 'news' ? (
             <View style={{ height: 480 }}>
               <NewsModule embedded onNewsPress={handleNavigateToNews} />
@@ -137,14 +147,12 @@ export const DashboardScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
 
-          <FlatList
+          <ScrollView
             className="flex-1 px-4 pt-6"
-            data={modules}
-            keyExtractor={(item) => item.id}
-            renderItem={renderModuleItem}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: 130, flexGrow: modules.length === 0 ? 1 : undefined }}
-            ListEmptyComponent={
+          >
+            {modules.length === 0 ? (
               <View className="items-center justify-center py-20">
                 <View className="w-20 h-20 rounded-full items-center justify-center mb-4" style={{ backgroundColor: colors.bgSubtle }}>
                   <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
@@ -157,8 +165,10 @@ export const DashboardScreen: React.FC = () => {
                 <Text className="text-[16px] font-semibold mb-2" style={{ color: colors.textSecondary }}>{strings.dashboard.emptyTitle}</Text>
                 <Text className="text-[14px] text-center px-8" style={{ color: colors.textMuted }}>{strings.dashboard.emptySubtitle}</Text>
               </View>
-            }
-          />
+            ) : (
+              modules.map(renderModuleItem)
+            )}
+          </ScrollView>
         </LinearGradient>
       </View>
 

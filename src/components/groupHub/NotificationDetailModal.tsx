@@ -8,6 +8,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Stock } from '@/constants';
 import { useTheme } from '@/context';
 import { useLanguage } from '@/context';
+import { RenderHtml } from '@/components/ai';
 import type { ChatMessageSimpleDto } from '@/types/chat';
 
 interface NotificationDetailModalProps {
@@ -116,15 +117,7 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
             contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20 }}
             showsVerticalScrollIndicator={false}
           >
-            <Text
-              style={{
-                color: colors.textSecondary,
-                fontSize: 15,
-                lineHeight: 24,
-              }}
-            >
-              {msg.content}
-            </Text>
+            <RenderHtml html={msg.content} textColor={colors.textSecondary} />
           </ScrollView>
         </View>
       </View>

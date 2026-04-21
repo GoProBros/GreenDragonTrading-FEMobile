@@ -19,12 +19,12 @@ import Svg, { Path } from 'react-native-svg';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import type { RootStackParamList } from '@/types';
-import { VNStockChartModule } from '@/components/dashboard/modules';
+import { VNStockChartModule, FinancialReportModule } from '@/components/dashboard/modules';
 import type { RecentTradeDto } from '@/types/marketData';
 import { useHeaderInsets } from '@/hooks/shared';
 import { useStockDetail } from '@/hooks/priceBoard';
 
-const TABS = ['Bước giá', 'Lịch sử khớp lệnh', 'Biểu đồ', 'Chỉ số cơ bản', 'Góc nhìn kỹ thuật'];
+const TABS = ['Bước giá', 'Lịch sử khớp lệnh', 'Biểu đồ', 'Chỉ số cơ bản'];
 const CHART_TAB_INDEX = 2;
 
 export const StockDetailScreen: React.FC = () => {
@@ -385,17 +385,10 @@ export const StockDetailScreen: React.FC = () => {
               </View>
             )}
 
-            {/* ─── Chỉ số cơ bản / Góc nhìn kỹ thuật ─── */}
-            {(activeTab === 3 || activeTab === 4) && (
-              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 60 }}>
-                <Svg width={56} height={56} viewBox="0 0 24 24" fill="none" style={{ marginBottom: 14 }}>
-                  <Path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
-                    fill="rgba(156,163,175,0.3)" />
-                </Svg>
-                <Text style={{ color: Neutral.gray300, fontSize: 16, fontWeight: '700', marginBottom: 6 }}>
-                  {activeTab === 3 ? 'Chỉ số cơ bản' : 'Góc nhìn kỹ thuật'}
-                </Text>
-                <Text style={{ color: Neutral.gray500, fontSize: 13 }}>Tính năng đang được phát triển</Text>
+            {/* ─── Chỉ số cơ bản ─── */}
+            {activeTab === 3 && (
+              <View style={{ height: 600 }}>
+                <FinancialReportModule ticker={ticker} />
               </View>
             )}
 

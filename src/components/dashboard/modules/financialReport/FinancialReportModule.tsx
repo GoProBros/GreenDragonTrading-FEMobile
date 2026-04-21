@@ -25,6 +25,16 @@ import Svg, { Path, Line, Rect, Circle, Text as SvgText, G } from 'react-native-
 import { Primary, Neutral, Stock } from '@/constants';
 import { useTheme } from '@/context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+
+/** Safe wrapper — returns 0 when rendered outside a Bottom Tab Navigator. */
+function useSafeBottomTabBarHeight(): number {
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    return useBottomTabBarHeight();
+  } catch {
+    return 0;
+  }
+}
 import {
   useFinancialReport,
   INDICATOR_GROUPS,
@@ -488,9 +498,13 @@ const MetricsTable: React.FC<MetricsTableProps> = ({
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export const FinancialReportModule: React.FC = () => {
+interface FinancialReportModuleProps {
+  ticker?: string;
+}
+
+export const FinancialReportModule: React.FC<FinancialReportModuleProps> = ({ ticker: initialTicker }) => {
   const { colors } = useTheme();
-  const tabBarHeight = useBottomTabBarHeight();
+  const tabBarHeight = useSafeBottomTabBarHeight();
 
   const {
     ticker,
@@ -516,7 +530,7 @@ export const FinancialReportModule: React.FC = () => {
     isLoading,
     error,
     reload,
-  } = useFinancialReport();
+  } = useFinancialReport(initialTicker);
 
   const handleSelectGroup = useCallback(
     (k: IndicatorGroupKey) => setActiveGroup(k),

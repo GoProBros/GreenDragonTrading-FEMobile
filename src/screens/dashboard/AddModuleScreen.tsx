@@ -28,10 +28,13 @@ const CARD_WIDTH = (width - 48) / 2; // 2 columns with padding
 
 const MODULES_WITH_DATA = new Set<string>([
   'global-stock-chart',
+  'vn-stock-chart',
   'session-info',
   'order-matching',
   'heatmap',
   'news',
+  'financial-report',
+  'analysis-report',
 ]);
 
 // Import all images at the top level
@@ -41,7 +44,6 @@ const ModuleImages = {
   'vn-stock-chart': require('../../../assets/images/ModulePreviews/vn-stock-chart.png'),
   'global-stock-chart': require('../../../assets/images/ModulePreviews/global-stock-chart.png'),
   'financial-report': require('../../../assets/images/ModulePreviews/financial-report.png'),
-  'financial-report-pro': require('../../../assets/images/ModulePreviews/financial-report-pro.png'),
   'news': require('../../../assets/images/ModulePreviews/news.png'),
   'session-info': require('../../../assets/images/ModulePreviews/session-info.png'),
   'order-matching': require('../../../assets/images/ModulePreviews/order-matching.png'),
@@ -58,14 +60,14 @@ const AVAILABLE_MODULES: Module[] = [
     image: ModuleImages['global-stock-chart'],
   },
   {
+    id: 'vn-stock-chart',
+    name: 'Biểu đồ chứng khoán Việt Nam',
+    image: ModuleImages['vn-stock-chart'],
+  },
+  {
     id: 'financial-report',
     name: 'Báo cáo tài chính',
     image: ModuleImages['financial-report'],
-  },
-  {
-    id: 'financial-report-pro',
-    name: 'Báo cáo tài chính Pro',
-    image: ModuleImages['financial-report-pro'],
   },
   {
     id: 'news',
