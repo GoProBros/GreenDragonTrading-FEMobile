@@ -13,6 +13,8 @@ interface AuthContextType {
   isAuthenticated: boolean;
   user: UserDto | null;
   isLoading: boolean;
+  /** True only during the very first cold-start auth check. Use this to gate the splash/loading screen. */
+  initializing: boolean;
   login: (credentials: LoginRequest) => Promise<{ success: boolean; message: string; validationErrors?: Record<string, string[]> }>;
   loginWithGoogle: (idToken: string) => Promise<{ success: boolean; message: string }>;
   register: (data: RegisterRequest) => Promise<{ success: boolean; message: string; validationErrors?: Record<string, string[]> }>;
@@ -26,6 +28,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState<UserDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // initializing: true only during the very first auth check on cold start.
+  // Subsequent app-foreground re-checks must NOT set this to true to avoid
+  // unmounting the login form (which would reset any in-progress user input).
+  const [initializing, setInitializing] = useState(true);
 
   // Register unauthorized handler so the API service can trigger logout on token expiry.
   // useLayoutEffect (top-down, parent-first) ensures the handler is set before any
@@ -54,14 +60,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const handleAppStateChange = async (nextAppState: AppStateStatus) => {
     if (nextAppState === 'active') {
-      // App has come to the foreground, check auth status
-      await checkAuthStatus();
+      // When coming to foreground: re-check token validity, then fetch fresh
+      // user data from API to pick up any server-side changes (e.g. Telegram link).
+      const isAuth = await authService.isAuthenticated();
+      if (isAuth) {
+        await refreshUser();
+      }
     }
   };
 
-  const checkAuthStatus = async () => {
+  const checkAuthStatus = async (showLoading = true) => {
     try {
-      setIsLoading(true);
+      if (showLoading) setIsLoading(true);
       const isAuth = await authService.isAuthenticated();
       
       if (isAuth) {
@@ -73,13 +83,19 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           // Nếu không có user data, thử lấy từ API
           await refreshUser();
         }
+      } else {
+        setIsAuthenticated(false);
+        setUser(null);
       }
     } catch (error) {
       if (__DEV__) console.error('Failed to check auth status:', error);
       setIsAuthenticated(false);
       setUser(null);
     } finally {
-      setIsLoading(false);
+      if (showLoading) {
+        setIsLoading(false);
+        setInitializing(false);
+      }
     }
   };
 
@@ -180,6 +196,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (response.isSuccess && response.data) {
         setUser(response.data);
         setIsAuthenticated(true);
+        // Persist fresh user data so next cold start loads correct state
+        await authService.saveUserToStorage(response.data);
       } else {
         // Token không hợp lệ, logout
         await logout();
@@ -195,7 +213,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       value={{ 
         isAuthenticated, 
         user, 
-        isLoading, 
+        isLoading,
+        initializing,
         login,
         loginWithGoogle,
         register, 

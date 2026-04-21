@@ -68,12 +68,14 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
 
         <KeyboardAvoidingView
           style={styles.content}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={Platform.OS === 'android' ? 0 : 0}
         >
           <ScrollView
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
           >
             <View>
               <View style={styles.header}>
@@ -367,15 +369,15 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: Spacing[6],
-    paddingTop: Platform.OS === 'ios' ? 60 : 40,
-    paddingBottom: 40,
+    paddingTop: Platform.OS === 'ios' ? 50 : 28,
+    paddingBottom: 24,
   },
   header: {
-    marginTop: Spacing[4],
-    marginBottom: Spacing[8],
+    marginTop: Spacing[2],
+    marginBottom: Spacing[5],
   },
   title: {
-    fontSize: 36,
+    fontSize: 28,
     fontWeight: '800',
     color: Neutral.white,
     marginBottom: Spacing[2],
@@ -387,10 +389,10 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   form: {
-    marginBottom: Spacing[8],
+    marginBottom: Spacing[5],
   },
   inputContainer: {
-    marginBottom: Spacing[5],
+    marginBottom: Spacing[4],
   },
   inputLabel: {
     fontSize: 10,
@@ -412,7 +414,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Spacing[4],
-    height: 56,
+    height: 48,
     backgroundColor: 'rgba(0, 0, 0, 0.3)',
   },
   inputIcon: {
@@ -443,7 +445,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     marginTop: Spacing[2],
-    marginBottom: Spacing[6],
+    marginBottom: Spacing[4],
   },
   checkbox: {
     width: 20,
@@ -509,7 +511,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingBottom: Spacing[8],
+    paddingBottom: Spacing[2],
   },
   loginText: {
     fontSize: 14,

@@ -9,6 +9,7 @@
  */
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { financialService } from '@/services/rest';
 import { symbolService } from '@/services/rest';
 import {
@@ -225,10 +226,12 @@ export interface UseFinancialReportReturn {
 // ── hook ───────────────────────────────────────────────────────────────────
 
 const PAGE_SIZE = 4;
+const FINANCIAL_REPORT_TICKER_KEY = 'financial_report_last_ticker';
 
-export function useFinancialReport(initialTicker = 'VCB'): UseFinancialReportReturn {
-  const [ticker, setTicker] = useState(initialTicker);
-  const [inputText, setInputText] = useState(initialTicker);
+export function useFinancialReport(initialTicker?: string): UseFinancialReportReturn {
+  const normalizedInitialTicker = initialTicker?.trim().toUpperCase() ?? '';
+  const [ticker, setTicker] = useState(normalizedInitialTicker || '');
+  const [inputText, setInputText] = useState(normalizedInitialTicker || '');
   const [searchResults, setSearchResults] = useState<SimpleSymbolDto[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -239,6 +242,41 @@ export function useFinancialReport(initialTicker = 'VCB'): UseFinancialReportRet
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pageOffset, setPageOffset] = useState(0);
+
+  useEffect(() => {
+    if (normalizedInitialTicker) {
+      setTicker(normalizedInitialTicker);
+      setInputText(normalizedInitialTicker);
+      return;
+    }
+
+    let isMounted = true;
+
+    const hydrateTicker = async () => {
+      try {
+        const storedTicker = await AsyncStorage.getItem(FINANCIAL_REPORT_TICKER_KEY);
+        const resolvedTicker = storedTicker?.trim().toUpperCase() || 'VCB';
+        if (!isMounted) return;
+        setTicker(resolvedTicker);
+        setInputText(resolvedTicker);
+      } catch {
+        if (!isMounted) return;
+        setTicker('VCB');
+        setInputText('VCB');
+      }
+    };
+
+    void hydrateTicker();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [normalizedInitialTicker]);
+
+  useEffect(() => {
+    if (!ticker) return;
+    AsyncStorage.setItem(FINANCIAL_REPORT_TICKER_KEY, ticker).catch(() => {});
+  }, [ticker]);
 
   // ── symbol search ────────────────────────────────────────────────────────
   useEffect(() => {

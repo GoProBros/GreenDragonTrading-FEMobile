@@ -3,11 +3,12 @@
  * Hỗ trợ: Direct (sessionType=2, read+write) và System (sessionType=0, read-only)
  */
 
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   View,
   Text,
   FlatList,
+  Image,
   TextInput,
   TouchableOpacity,
   ActivityIndicator,
@@ -29,6 +30,13 @@ import type { ChatMessageSimpleDto } from '@/types/chat';
 import { Primary, Neutral, Accent, Semantic, AvatarGradients, Gradients } from '@/constants';
 import { useTheme, useAuth } from '@/context';
 import { useChatConversation } from '@/hooks/groupHub';
+import { EXPO_PUBLIC_API_URL } from '@env';
+
+const API_ORIGIN = EXPO_PUBLIC_API_URL ?? 'https://chung-khoan-api.techleaf.pro';
+
+function buildAvatarUri(userId: string): string {
+  return `${API_ORIGIN}/api/v1/files/download?category=3&entityId=${userId}&t=1`;
+}
 
 type RouteProps = RouteProp<RootStackParamList, 'ChatConversation'>;
 type NavProp = StackNavigationProp<RootStackParamList, 'ChatConversation'>;
@@ -58,12 +66,15 @@ interface MsgItemProps {
   isMe: boolean;
   otherName: string;
   otherAvatarColor: string;
+  otherUserId?: string;
 }
 
-const MessageItem = React.memo(({ msg, isMe, otherName, otherAvatarColor }: MsgItemProps) => {
+const MessageItem = React.memo(({ msg, isMe, otherName, otherAvatarColor, otherUserId }: MsgItemProps) => {
   const isSystem = msg.senderId === null;
   const time = formatTime(msg.createdAt);
   const { colors } = useTheme();
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const avatarUri = otherUserId ? buildAvatarUri(otherUserId) : null;
 
   if (isMe) {
     return (
@@ -127,8 +138,17 @@ const MessageItem = React.memo(({ msg, isMe, otherName, otherAvatarColor }: MsgI
         backgroundColor: otherAvatarColor,
         alignItems: 'center', justifyContent: 'center',
         marginRight: 10, flexShrink: 0, marginBottom: 20,
+        overflow: 'hidden',
       }}>
-        <Text style={{ color: 'white', fontSize: 13, fontWeight: '700' }}>{initial}</Text>
+        {avatarUri && !avatarFailed ? (
+          <Image
+            source={{ uri: avatarUri }}
+            style={{ width: 32, height: 32, borderRadius: 16 }}
+            onError={() => setAvatarFailed(true)}
+          />
+        ) : (
+          <Text style={{ color: 'white', fontSize: 13, fontWeight: '700' }}>{initial}</Text>
+        )}
       </View>
       <View style={{ maxWidth: '78%' }}>
         <View style={{
@@ -143,6 +163,38 @@ const MessageItem = React.memo(({ msg, isMe, otherName, otherAvatarColor }: MsgI
     </View>
   );
 });
+
+// ─── Header Avatar (with image + fallback) ────────────────────────────────────
+
+interface HeaderAvatarProps {
+  userId?: string;
+  name: string;
+  avatarColor: string;
+  avatarInitial: string;
+}
+
+const HeaderAvatar: React.FC<HeaderAvatarProps> = ({ userId, name, avatarColor, avatarInitial }) => {
+  const [failed, setFailed] = useState(false);
+  const uri = userId ? buildAvatarUri(userId) : null;
+  return (
+    <View style={{
+      width: 40, height: 40, borderRadius: 20,
+      backgroundColor: avatarColor,
+      alignItems: 'center', justifyContent: 'center',
+      marginRight: 12, overflow: 'hidden',
+    }}>
+      {uri && !failed ? (
+        <Image
+          source={{ uri }}
+          style={{ width: 40, height: 40, borderRadius: 20 }}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <Text style={{ color: 'white', fontSize: 16, fontWeight: '700' }}>{avatarInitial}</Text>
+      )}
+    </View>
+  );
+};
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
@@ -175,9 +227,10 @@ export const ChatConversationScreen: React.FC = () => {
         isMe={isMe}
         otherName={otherName}
         otherAvatarColor={avatarColor}
+        otherUserId={otherParticipant?.userId}
       />
     );
-  }, [user?.id, otherName, avatarColor]);
+  }, [user?.id, otherName, avatarColor, otherParticipant?.userId]);
 
   const sessionSubtitle =
     sessionType === 0 ? 'Thông báo hệ thống' :
@@ -230,13 +283,12 @@ export const ChatConversationScreen: React.FC = () => {
             </Svg>
           </View>
         ) : (
-          <View style={{
-            width: 40, height: 40, borderRadius: 20,
-            backgroundColor: avatarColor,
-            alignItems: 'center', justifyContent: 'center', marginRight: 12,
-          }}>
-            <Text style={{ color: 'white', fontSize: 16, fontWeight: '700' }}>{avatarInitial}</Text>
-          </View>
+          <HeaderAvatar
+            userId={otherParticipant?.userId}
+            name={otherName}
+            avatarColor={avatarColor}
+            avatarInitial={avatarInitial}
+          />
         )}
 
         <View style={{ flex: 1 }}>

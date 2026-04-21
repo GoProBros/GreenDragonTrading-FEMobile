@@ -56,11 +56,12 @@ const AuthNavigator: React.FC = () => {
 };
 
 const RootNavigatorContent: React.FC = () => {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, initializing } = useAuth();
 
-  // Show loading screen while checking auth status on cold start
-  // This prevents the Auth→Main navigation flip that corrupts Android native stack
-  if (isLoading) {
+  // Show loading screen only during the very first cold-start auth check.
+  // Subsequent AppState foreground re-checks are silent and must NOT
+  // unmount the login form (which would reset any in-progress user input).
+  if (initializing) {
     return (
       <View style={{ flex: 1, backgroundColor: darkColors.bgScreen, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator size="large" color={Primary[600]} />

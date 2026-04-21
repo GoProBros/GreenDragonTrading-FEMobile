@@ -76,12 +76,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
         <KeyboardAvoidingView
           style={styles.content}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={Platform.OS === 'android' ? 0 : 0}
         >
           <ScrollView
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
           >
             <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
               <View style={styles.header}>
@@ -254,12 +256,12 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: Spacing[6],
-    paddingTop: Platform.OS === 'ios' ? 80 : 60,
-    paddingBottom: 40,
+    paddingTop: Platform.OS === 'ios' ? 70 : 50,
+    paddingBottom: 28,
   },
   header: {
-    marginTop: Spacing[6],
-    marginBottom: Spacing[8],
+    marginTop: Spacing[4],
+    marginBottom: Spacing[5],
   },
   title: {
     fontSize: 32,
@@ -273,10 +275,10 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   form: {
-    marginBottom: Spacing[10],
+    marginBottom: Spacing[6],
   },
   inputContainer: {
-    marginBottom: Spacing[6],
+    marginBottom: Spacing[5],
   },
   inputLabel: {
     fontSize: 10,
@@ -326,7 +328,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Spacing[6],
+    marginBottom: Spacing[3],
   },
   checkboxContainer: {
     flexDirection: 'row',
@@ -389,8 +391,8 @@ const styles = StyleSheet.create({
   dividerContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: Spacing[10],
-    marginBottom: Spacing[8],
+    marginTop: Spacing[4],
+    marginBottom: Spacing[4],
   },
   divider: {
     flex: 1,
@@ -414,7 +416,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingVertical: Spacing[4],
     height: 56,
-    marginBottom: Spacing[10],
+    marginBottom: Spacing[4],
   },
   googleIconContainer: {
     width: 24,
@@ -439,7 +441,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingBottom: Spacing[8],
+    paddingBottom: Spacing[2],
   },
   registerText: {
     fontSize: 14,

@@ -39,6 +39,7 @@ export const en: Translations = {
     sectionPersonal: 'Personal Info',
     sectionAccount: 'Account',
     sectionSettings: 'Settings',
+    sectionIntegrations: 'Integrations',
     fullName: 'Full Name',
     email: 'Email',
     phone: 'Phone Number',
@@ -52,6 +53,13 @@ export const en: Translations = {
     themeLabel: 'Appearance',
     languageLabel: 'Language',
     language: 'Language / Ngôn ngữ',
+    telegram: 'Telegram',
+    telegramDesc: 'Receive real-time trading notifications',
+    telegramLinked: 'Connected',
+    telegramNotLinked: 'Not connected',
+    telegramConnect: 'Connect Telegram',
+    telegramConnecting: 'Opening Telegram...',
+    telegramChatId: 'Chat ID',
   },
 
   // ─── Role labels ───────────────────────────────────────────────────

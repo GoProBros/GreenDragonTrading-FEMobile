@@ -19,7 +19,7 @@ import {
 import Svg, { Rect, Line, Text as SvgText } from 'react-native-svg';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Primary, Neutral, Stock, darkColors, SCROLL_TO_END_DELAY_MS } from '@/constants';
+import { Primary, Neutral, Stock, darkColors, SCROLL_TO_END_DELAY_MS, Gradients } from '@/constants';
 import type { OhlcvDataPoint } from '@/services/marketData';
 import { useStockChart, TIMEFRAME_BY_TAB } from '@/hooks/priceBoard';
 import type { TabKey } from '@/hooks/priceBoard';
@@ -338,11 +338,15 @@ export const VNStockChartModule: React.FC<VNStockChartModuleProps> = ({ initialT
             />
             {isSearching && <ActivityIndicator size="small" color={Primary[400]} />}
           </View>
-          <TouchableOpacity
-            onPress={applySearch}
-            style={{ backgroundColor: Primary[500], borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center' }}
-          >
-            <Text style={{ color: 'white', fontSize: 13, fontWeight: '700' }}>Xem</Text>
+          <TouchableOpacity onPress={applySearch} style={{ justifyContent: 'center' }}>
+            <LinearGradient
+              colors={Gradients.primaryTeal}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10 }}
+            >
+              <Text style={{ color: 'white', fontSize: 13, fontWeight: '700' }}>Xem</Text>
+            </LinearGradient>
           </TouchableOpacity>
         </View>
 
@@ -425,16 +429,21 @@ export const VNStockChartModule: React.FC<VNStockChartModuleProps> = ({ initialT
           <TouchableOpacity
             key={tab.key}
             onPress={() => setActiveTab(tab.key)}
-            style={{
-              paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8,
-              borderWidth: 1,
-              borderColor: activeTab === tab.key ? Primary[500] : 'rgba(255,255,255,0.08)',
-              backgroundColor: activeTab === tab.key ? Primary[500] + '22' : 'transparent',
-            }}
           >
-            <Text style={{ fontSize: 12, fontWeight: '700', color: activeTab === tab.key ? Primary[400] : Neutral.gray500 }}>
-              {tab.label}
-            </Text>
+            {activeTab === tab.key ? (
+              <LinearGradient
+                colors={Gradients.primaryTeal}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#fff' }}>{tab.label}</Text>
+              </LinearGradient>
+            ) : (
+              <View style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: Neutral.gray500 }}>{tab.label}</Text>
+              </View>
+            )}
           </TouchableOpacity>
         ))}
       </View>

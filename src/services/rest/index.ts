@@ -8,6 +8,10 @@ export type { ExchangeCode } from './symbolService';
 // Watchlist
 export { watchlistService } from './watchlistService';
 
+// Telegram
+export { getTelegramStartLink, buildTelegramUrl } from './telegramService';
+export type { TelegramStartLinkDto } from './telegramService';
+
 // News
 export { newsService } from './newsService';
 

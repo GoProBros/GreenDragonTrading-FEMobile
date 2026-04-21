@@ -5,8 +5,9 @@
 
 import React, { memo } from 'react';
 import { View, Text, TouchableOpacity, Image, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
-import { Primary, Neutral } from '@/constants';
+import { Neutral, Gradients } from '@/constants';
 import type { AppColors } from '@/constants';
 import type { NewsArticleDto } from '@/types/news';
 
@@ -69,9 +70,15 @@ export const NewsItemCard: React.FC<NewsItemCardProps> = memo(({
             {item.tickers.length > 0 ? (
               <View style={styles.tickerRow}>
                 {item.tickers.slice(0, 4).map(ticker => (
-                  <View key={ticker} style={[styles.tickerBadge, { backgroundColor: `${Primary[600]}18` }]}>
-                    <Text style={[styles.tickerText, { color: Primary[500] }]}>{ticker}</Text>
-                  </View>
+                  <LinearGradient
+                    key={ticker}
+                    colors={Gradients.primaryTeal}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={[styles.tickerBadge]}
+                  >
+                    <Text style={[styles.tickerText, { color: '#fff' }]}>{ticker}</Text>
+                  </LinearGradient>
                 ))}
                 {item.tickers.length > 4 ? (
                   <Text style={[styles.moreTickersText, { color: colors.textMuted }]}>
@@ -111,9 +118,15 @@ export const NewsItemCard: React.FC<NewsItemCardProps> = memo(({
           {item.tickers.length > 0 ? (
             <View style={styles.tickerRow}>
               {item.tickers.slice(0, 3).map(ticker => (
-                <View key={ticker} style={[styles.tickerBadge, { backgroundColor: `${Primary[600]}18` }]}>
-                  <Text style={[styles.tickerText, { color: Primary[500] }]}>{ticker}</Text>
-                </View>
+                <LinearGradient
+                  key={ticker}
+                  colors={Gradients.primaryTeal}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={[styles.tickerBadge]}
+                >
+                  <Text style={[styles.tickerText, { color: '#fff' }]}>{ticker}</Text>
+                </LinearGradient>
               ))}
               {item.tickers.length > 3 ? (
                 <Text style={[styles.moreTickersText, { color: colors.textMuted }]}>

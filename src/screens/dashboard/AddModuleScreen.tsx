@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Primary, Neutral, darkColors } from '@/constants';
+import { Primary, Neutral, darkColors, Gradients } from '@/constants';
 import Svg, { Path } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
@@ -153,10 +153,11 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ module, index, onAdd }) => {
             disabled={!isAvailable}
           >
             <LinearGradient
-              colors={isAvailable ? [Primary[500], Primary[600]] : ['#3f3f46', '#2a2a2a']}
+              colors={isAvailable ? Gradients.dashboardPurple : Gradients.disabledDark}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               className="flex-row items-center justify-center py-2.5"
+              style={{ borderRadius: 8 }}
             >
               {isAvailable ? (
                 <>

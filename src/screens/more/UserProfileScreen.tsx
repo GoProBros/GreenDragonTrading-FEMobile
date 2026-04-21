@@ -3,11 +3,13 @@
  * Hiển thị thông tin và cài đặt tài khoản
  */
 
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   Image,
+  RefreshControl,
   TextInput,
   View,
   Text,
@@ -19,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
+import * as Linking from 'expo-linking';
 import { Primary, Neutral, Semantic, darkColors, Gradients } from '@/constants';
 
 import Svg, { Path, Circle } from 'react-native-svg';
@@ -26,6 +29,7 @@ import { useAuth, useTheme } from '@/context';
 import { useLanguage } from '@/context';
 import { LogoutConfirmDialog } from '@/components/more';
 import { userService } from '@/services/rest';
+import { getTelegramStartLink, buildTelegramUrl } from '@/services/rest/telegramService';
 import { EXPO_PUBLIC_API_URL } from '@env';
 
 const API_ORIGIN = EXPO_PUBLIC_API_URL ?? 'https://chung-khoan-api.techleaf.pro';
@@ -119,10 +123,53 @@ export const UserProfileScreen: React.FC = () => {
   const [avatarBust, setAvatarBust] = useState(Date.now());
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [connectingTelegram, setConnectingTelegram] = useState(false);
+  const [refreshingProfile, setRefreshingProfile] = useState(false);
+  const telegramPendingRef = useRef(false);
+
+  const handlePullRefresh = async () => {
+    setRefreshingProfile(true);
+    await refreshUser();
+    setRefreshingProfile(false);
+  };
+
+  // Re-fetch user when returning from Telegram after linking
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && telegramPendingRef.current) {
+        telegramPendingRef.current = false;
+        void refreshUser();
+      }
+    });
+    return () => sub.remove();
+  }, [refreshUser]);
 
   const handleLogout = async () => {
     setShowLogoutDialog(false);
     await logout();
+  };
+
+  const handleConnectTelegram = async () => {
+    setConnectingTelegram(true);
+    try {
+      const dto = await getTelegramStartLink();
+      const url = buildTelegramUrl(dto);
+      if (!url) {
+        Alert.alert('Lỗi', 'Không tìm thấy liên kết Telegram hợp lệ');
+        return;
+      }
+      const canOpen = await Linking.canOpenURL(url);
+      if (canOpen) {
+        telegramPendingRef.current = true;
+        await Linking.openURL(url);
+      } else {
+        Alert.alert('Lỗi', 'Không thể mở Telegram. Vui lòng cài đặt ứng dụng Telegram và thử lại.');
+      }
+    } catch (error) {
+      Alert.alert('Lỗi', error instanceof Error ? error.message : 'Không thể kết nối Telegram');
+    } finally {
+      setConnectingTelegram(false);
+    }
   };
 
   const handlePickAvatar = async () => {
@@ -175,6 +222,7 @@ export const UserProfileScreen: React.FC = () => {
 
   const displayName = user?.fullName ?? strings.profile.defaultUser;
   const displayEmail = user?.email ?? '';
+  const isTelegramLinked = Boolean(user?.isTelegramLinked && user?.telegramChatId);
 
   return (
     <>
@@ -206,13 +254,13 @@ export const UserProfileScreen: React.FC = () => {
                   key={lang}
                   onPress={() => setLocale(lang)}
                   hitSlop={{ top: 8, right: 4, bottom: 8, left: 4 }}
-                  style={{ overflow: 'hidden', borderRadius: 8 }}
+                  style={{ borderRadius: 8 }}
                 >
                   {locale === lang ? (
                     <LinearGradient
-                      colors={['#38bdf8', '#6366f1']}
+                      colors={Gradients.primaryTeal}
                       start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-                      style={{ paddingHorizontal: 9, paddingVertical: 5 }}
+                      style={{ paddingHorizontal: 9, paddingVertical: 5, borderRadius: 8 }}
                     >
                       <Text style={{ color: 'white', fontSize: 11, fontWeight: '700' }}>
                         {lang.toUpperCase()}
@@ -236,7 +284,18 @@ export const UserProfileScreen: React.FC = () => {
             </View>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 40 }}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshingProfile}
+                onRefresh={() => void handlePullRefresh()}
+                tintColor={Primary[500]}
+                colors={[Primary[500]]}
+              />
+            }
+          >
 
             {/* ── Avatar Hero ── */}
             <View style={{ alignItems: 'center', paddingTop: 32, paddingBottom: 28 }}>
@@ -408,6 +467,74 @@ export const UserProfileScreen: React.FC = () => {
               </View>
             </SectionCard>
 
+            {/* ── Liên kết ── */}
+            <SectionCard title={strings.profile.sectionIntegrations}>
+              <View style={{
+                flexDirection: 'row', alignItems: 'center',
+                paddingVertical: 14, paddingHorizontal: 16,
+              }}>
+                {/* Icon */}
+                <View style={{
+                  width: 36, height: 36, borderRadius: 10,
+                  backgroundColor: 'rgba(34,197,94,0.12)',
+                  alignItems: 'center', justifyContent: 'center',
+                  marginRight: 14,
+                }}>
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <Path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.2-.08-.06-.19-.04-.27-.02-.12.02-1.96 1.25-5.54 3.69-.52.36-1 .53-1.42.52-.47-.01-1.37-.26-2.03-.48-.82-.27-1.47-.42-1.42-.88.03-.25.38-.51 1.07-.78 4.19-1.82 6.98-3.02 8.38-3.6 3.99-1.66 4.82-1.95 5.36-1.96.12 0 .38.03.55.17.14.12.18.28.2.45-.02.07-.02.16-.03.21z" fill="#22c55e" />
+                  </Svg>
+                </View>
+
+                {/* Info */}
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: '600', marginBottom: 2 }}>
+                    {strings.profile.telegram}
+                  </Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+                    {isTelegramLinked
+                      ? `${strings.profile.telegramChatId}: ${user?.telegramChatId}`
+                      : strings.profile.telegramDesc}
+                  </Text>
+                </View>
+
+                {/* Status + action */}
+                <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                  <View style={{
+                    borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3,
+                    backgroundColor: isTelegramLinked ? 'rgba(34,197,94,0.15)' : 'rgba(245,158,11,0.15)',
+                    borderWidth: 1,
+                    borderColor: isTelegramLinked ? 'rgba(34,197,94,0.4)' : 'rgba(245,158,11,0.4)',
+                  }}>
+                    <Text style={{
+                      fontSize: 11, fontWeight: '700',
+                      color: isTelegramLinked ? '#22c55e' : '#f59e0b',
+                    }}>
+                      {isTelegramLinked ? strings.profile.telegramLinked : strings.profile.telegramNotLinked}
+                    </Text>
+                  </View>
+
+                  {!isTelegramLinked && (
+                    <TouchableOpacity
+                      onPress={handleConnectTelegram}
+                      disabled={connectingTelegram}
+                      activeOpacity={0.7}
+                      style={{ borderRadius: 8, opacity: connectingTelegram ? 0.5 : 1 }}
+                    >
+                      <LinearGradient
+                        colors={Gradients.primaryTeal}
+                        start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                        style={{ borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}
+                      >
+                        <Text style={{ color: 'white', fontSize: 11, fontWeight: '700' }}>
+                          {connectingTelegram ? strings.profile.telegramConnecting : strings.profile.telegramConnect}
+                        </Text>
+                      </LinearGradient>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            </SectionCard>
+
             {/* ── Bảo mật ── */}
             <SectionCard title="Bảo mật">
               <TouchableOpacity
@@ -446,18 +573,23 @@ export const UserProfileScreen: React.FC = () => {
             <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
               <TouchableOpacity
                 onPress={() => setShowLogoutDialog(true)}
-                style={{
-                  backgroundColor: 'rgba(239,68,68,0.08)',
-                  borderRadius: 14, paddingVertical: 15,
-                  alignItems: 'center',
-                  borderWidth: 1, borderColor: 'rgba(239,68,68,0.25)',
-                  flexDirection: 'row', justifyContent: 'center', gap: 8,
-                }}
+                activeOpacity={0.8}
+                style={{ borderRadius: 14 }}
               >
-                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                  <Path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z" fill={Semantic.danger} />
-                </Svg>
-                <Text style={{ color: Semantic.danger, fontSize: 15, fontWeight: '700' }}>{strings.profile.logout}</Text>
+                <LinearGradient
+                  colors={Gradients.dangerDeep}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                  style={{
+                    borderRadius: 14, paddingVertical: 15,
+                    flexDirection: 'row', alignItems: 'center',
+                    justifyContent: 'center', gap: 8,
+                  }}
+                >
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <Path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z" fill="white" />
+                  </Svg>
+                  <Text style={{ color: 'white', fontSize: 15, fontWeight: '700' }}>{strings.profile.logout}</Text>
+                </LinearGradient>
               </TouchableOpacity>
             </View>
 

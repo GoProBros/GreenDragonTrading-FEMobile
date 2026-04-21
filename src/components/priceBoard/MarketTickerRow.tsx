@@ -1,12 +1,12 @@
 ﻿/**
  * MarketTickerRow — single row in the market price board.
- * Subscribes to per-ticker realtime updates and animates flash on price change.
+ * Per-cell flash: price+change cells flash on lastPrice change,
+ * vol cell flashes independently on totalVol change.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { View, Text, TouchableOpacity, Animated, StyleSheet } from 'react-native';
 import { useTheme } from '@/context';
-import { Stock } from '@/constants';
 import marketDataService from '@/services/marketData';
 import type { MarketSymbolDto } from '@/types/marketData';
 import {
@@ -14,6 +14,8 @@ import {
   formatPrice,
   formatPriceChange,
   formatVolume,
+  triggerPriceFlash,
+  triggerVolFlash,
 } from '@/utils/priceBoard';
 
 interface Props {
@@ -26,24 +28,58 @@ export const MarketTickerRow = React.memo(({ ticker, onPress }: Props) => {
   const [data, setData] = useState<MarketSymbolDto | undefined>(
     () => marketDataService.getSymbolSnapshot(ticker),
   );
-  const flashUpAnim = useRef(new Animated.Value(0)).current;
-  const flashDownAnim = useRef(new Animated.Value(0)).current;
+
+  // Per-cell flash anims
+  // priceFlashAnim: +1 = up (green), -1 = down (red), fades to 0
+  const priceFlashAnim = useRef(new Animated.Value(0)).current;
+  const volFlashAnim = useRef(new Animated.Value(0)).current;
+
+  const prevPriceRef = useRef<number | undefined>(undefined);
+  const prevVolRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
-    setData(marketDataService.getSymbolSnapshot(ticker));
-    let prev: number | undefined;
+    const snapshot = marketDataService.getSymbolSnapshot(ticker);
+    setData(snapshot);
+    prevPriceRef.current = snapshot?.lastPrice;
+    prevVolRef.current = snapshot?.totalVol;
+
     return marketDataService.onTickerData(ticker, (next) => {
-      setData(next);
-      if (prev !== undefined && next?.lastPrice !== undefined) {
-        const targetAnim = next.lastPrice > prev ? flashUpAnim : flashDownAnim;
-        Animated.sequence([
-          Animated.timing(targetAnim, { toValue: 0.25, duration: 60, useNativeDriver: true }),
-          Animated.timing(targetAnim, { toValue: 0, duration: 400, useNativeDriver: true }),
-        ]).start();
+      const prevPrice = prevPriceRef.current;
+      const prevVol = prevVolRef.current;
+      const nextPrice = next.lastPrice;
+      const nextVol = next.totalVol;
+
+      if (prevPrice !== undefined && nextPrice !== undefined && nextPrice !== prevPrice) {
+        triggerPriceFlash(priceFlashAnim, nextPrice > prevPrice);
       }
-      prev = next?.lastPrice;
+      if (prevVol !== undefined && nextVol !== undefined && nextVol !== prevVol) {
+        triggerVolFlash(volFlashAnim);
+      }
+
+      prevPriceRef.current = nextPrice;
+      prevVolRef.current = nextVol;
+      setData(next);
     });
-  }, [ticker, flashUpAnim, flashDownAnim]);
+  }, [ticker, priceFlashAnim, volFlashAnim]);
+
+  // Interpolate cell background colors (JS thread — reliable on Android, no overflow clipping needed)
+  const priceCellBg = useMemo(
+    () => priceFlashAnim.interpolate({
+      inputRange: [-1, 0, 1],
+      outputRange: ['rgba(239,68,68,0.35)', 'rgba(0,0,0,0)', 'rgba(34,197,94,0.35)'],
+      extrapolate: 'clamp',
+    }),
+    [priceFlashAnim],
+  );
+
+  const volCellBg = useMemo(
+    () => volFlashAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: ['rgba(0,0,0,0)', 'rgba(245,158,11,0.35)'],
+      extrapolate: 'clamp',
+    }),
+    [volFlashAnim],
+  );
 
   const priceColor = calcPriceColor(data);
   const priceText = formatPrice(data?.lastPrice);
@@ -52,34 +88,45 @@ export const MarketTickerRow = React.memo(({ ticker, onPress }: Props) => {
 
   return (
     <TouchableOpacity
-      style={{ borderBottomWidth: 1, borderBottomColor: colors.borderFaint, overflow: 'hidden' }}
+      style={{ borderBottomWidth: 1, borderBottomColor: colors.borderFaint }}
       onPress={() => onPress(ticker)}
       activeOpacity={0.7}
     >
-      <Animated.View
-        pointerEvents="none"
-        style={{
-          ...StyleSheet.absoluteFillObject,
-          backgroundColor: Stock.increase,
-          opacity: flashUpAnim,
-        }}
-      />
-      <Animated.View
-        pointerEvents="none"
-        style={{
-          ...StyleSheet.absoluteFillObject,
-          backgroundColor: Stock.decrease,
-          opacity: flashDownAnim,
-        }}
-      />
-      <View className="flex-row items-center px-4 py-3.5">
-        <Text className="flex-1 text-[14px] font-bold" style={{ color: priceColor }}>{ticker}</Text>
-        <Text className="flex-1 text-[14px] font-semibold text-right" style={{ color: priceColor }}>{priceText}</Text>
-        <Text className="flex-1 text-[13px] font-semibold text-center" style={{ color: priceColor }}>{changeText}</Text>
-        <Text className="flex-[1.2] text-[13px] text-right" style={{ color: colors.textMuted }}>{volText}</Text>
+      <View style={styles.row}>
+        {/* Ticker — no flash */}
+        <View style={styles.tickerCell}>
+          <Text style={[styles.tickerText, { color: priceColor }]}>{ticker}</Text>
+        </View>
+
+        {/* Giá khớp */}
+        <Animated.View style={[styles.priceCell, { backgroundColor: priceCellBg }]}>
+          <Text style={[styles.priceText, { color: priceColor }]}>{priceText}</Text>
+        </Animated.View>
+
+        {/* +/- */}
+        <Animated.View style={[styles.changeCell, { backgroundColor: priceCellBg }]}>
+          <Text style={[styles.changeText, { color: priceColor }]}>{changeText}</Text>
+        </Animated.View>
+
+        {/* Tổng KL */}
+        <Animated.View style={[styles.volCell, { backgroundColor: volCellBg }]}>
+          <Text style={[styles.volText, { color: colors.textSecondary }]}>{volText}</Text>
+        </Animated.View>
       </View>
     </TouchableOpacity>
   );
 });
 
 MarketTickerRow.displayName = 'MarketTickerRow';
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'stretch' },
+  tickerCell: { flex: 1, justifyContent: 'center', paddingVertical: 14, paddingLeft: 16 },
+  tickerText: { fontSize: 14, fontWeight: '700' },
+  priceCell: { flex: 1, alignItems: 'flex-end', justifyContent: 'center', paddingVertical: 14 },
+  changeCell: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 14 },
+  volCell: { flex: 1.2, alignItems: 'flex-end', justifyContent: 'center', paddingVertical: 14, paddingRight: 16 },
+  priceText: { fontSize: 14, fontWeight: '600' },
+  changeText: { fontSize: 13, fontWeight: '600' },
+  volText: { fontSize: 13, fontWeight: '600' },
+});

@@ -2,14 +2,21 @@
  * DirectSessionRow — Single direct chat session row with avatar, name, last message, time.
  */
 
-import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { Image, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stock } from '@/constants';
 import { useTheme } from '@/context';
 import { useLanguage } from '@/context';
 import type { DirectSessionListItem } from '@/types/chat';
 import { formatRelative, getAvatarGradient } from './utils';
+import { EXPO_PUBLIC_API_URL } from '@env';
+
+const API_ORIGIN = EXPO_PUBLIC_API_URL ?? 'https://chung-khoan-api.techleaf.pro';
+
+function buildAvatarUri(userId: string): string {
+  return `${API_ORIGIN}/api/v1/files/download?category=3&entityId=${userId}&t=1`;
+}
 
 interface DirectSessionRowProps {
   item: DirectSessionListItem;
@@ -23,6 +30,8 @@ export const DirectSessionRow = React.memo<DirectSessionRowProps>(({ item, onPre
   const timeStr = formatRelative(item.lastMessageAt ?? item.updatedAt);
   const { colors } = useTheme();
   const { strings } = useLanguage();
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const avatarUri = buildAvatarUri(item.otherParticipant.userId);
 
   return (
     <TouchableOpacity
@@ -39,14 +48,22 @@ export const DirectSessionRow = React.memo<DirectSessionRowProps>(({ item, onPre
     >
       <View style={{ marginRight: 14 }}>
         <View style={{ width: 50, height: 50, borderRadius: 25, overflow: 'hidden' }}>
-          <LinearGradient
-            colors={gradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Text style={{ color: 'white', fontSize: 20, fontWeight: '700' }}>{initial}</Text>
-          </LinearGradient>
+          {!avatarFailed ? (
+            <Image
+              source={{ uri: avatarUri }}
+              style={{ width: 50, height: 50, borderRadius: 25 }}
+              onError={() => setAvatarFailed(true)}
+            />
+          ) : (
+            <LinearGradient
+              colors={gradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Text style={{ color: 'white', fontSize: 20, fontWeight: '700' }}>{initial}</Text>
+            </LinearGradient>
+          )}
         </View>
         {item.hasUnread && (
           <View

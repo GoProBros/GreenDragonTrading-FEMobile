@@ -77,13 +77,19 @@ export const CreateWatchlistModal: React.FC<CreateWatchlistModalProps> = ({
             <View className="flex-row gap-3">
               <TouchableOpacity
                 onPress={onCancel}
-                className="flex-1 rounded-xl py-3.5 border"
-                style={{ backgroundColor: colors.bgSubtle, borderColor: colors.borderMedium }}
+                className="flex-1 overflow-hidden rounded-xl"
                 disabled={isSubmitting}
               >
-                <Text className="text-center font-semibold text-[15px]" style={{ color: colors.textPrimary }}>
-                  {cancelLabel}
-                </Text>
+                <LinearGradient
+                  colors={Gradients.disabledDark}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  className="py-3.5"
+                >
+                  <Text className="text-center font-semibold text-[15px]" style={{ color: colors.textPrimary }}>
+                    {cancelLabel}
+                  </Text>
+                </LinearGradient>
               </TouchableOpacity>
 
               <TouchableOpacity

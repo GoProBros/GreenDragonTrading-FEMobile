@@ -81,7 +81,7 @@ export const PriceBoardScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const headerTop = useHeaderInsets();
   const tabBarHeight = useBottomTabBarHeight();
-  const listPaddingBottom = tabBarHeight + insets.bottom + 16;
+  const listPaddingBottom = tabBarHeight;
   const navigation = useNavigation<PriceBoardNavProp>();
 
   const tabs = [
@@ -353,7 +353,7 @@ export const PriceBoardScreen: React.FC = () => {
           )}
 
           {/* Stock table header (shared by Watchlist and Market tabs) */}
-          {activeTab < TAB_OVERVIEW && (
+          {activeTab < TAB_OVERVIEW && !(activeTab === TAB_WATCHLIST && watchlists.length === 0) && (
             <View
               className="flex-row items-center px-4 py-3 border-b"
               style={{ backgroundColor: colors.bgSubtle, borderBottomColor: colors.borderFaint }}

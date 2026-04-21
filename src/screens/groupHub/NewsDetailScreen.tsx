@@ -163,12 +163,12 @@ export const NewsDetailScreen: React.FC = () => {
               <View className="flex-row items-center gap-2">
                 {article.source ? (
                   <LinearGradient
-                    colors={[Brand.advisor, '#2ab84d']}
+                    colors={Gradients.primaryTeal}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     className="px-3 py-1 rounded-full"
                   >
-                    <Text className="text-[#282832] font-semibold text-xs">
+                    <Text className="text-white font-semibold text-xs">
                       {article.source}
                     </Text>
                   </LinearGradient>
@@ -186,9 +186,15 @@ export const NewsDetailScreen: React.FC = () => {
             {article.tickers.length > 0 && (
               <View className="px-4 pb-3 flex-row flex-wrap gap-2">
                 {article.tickers.map((ticker) => (
-                  <View key={ticker} className="px-3 py-1 rounded-full" style={{ backgroundColor: Brand.advisorBgTint }}>
-                    <Text className="text-xs font-semibold" style={{ color: Brand.advisor }}>{ticker}</Text>
-                  </View>
+                  <LinearGradient
+                    key={ticker}
+                    colors={Gradients.primaryTeal}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999 }}
+                  >
+                    <Text className="text-xs font-semibold text-white">{ticker}</Text>
+                  </LinearGradient>
                 ))}
               </View>
             )}
@@ -262,12 +268,12 @@ export const NewsDetailScreen: React.FC = () => {
                   activeOpacity={0.8}
                 >
                   <LinearGradient
-                    colors={[Brand.advisor, '#2ab84d']}
+                    colors={Gradients.primaryTeal}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     className="flex-row items-center justify-center py-3 px-4"
                   >
-                    <Text className="text-[#282832] font-bold text-sm">Đọc bài gốc</Text>
+                    <Text className="text-white font-bold text-sm">Đọc bài gốc</Text>
                   </LinearGradient>
                 </TouchableOpacity>
               </View>

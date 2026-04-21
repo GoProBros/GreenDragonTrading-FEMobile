@@ -38,6 +38,7 @@ export const vi = {
     sectionPersonal: 'Thông tin cá nhân',
     sectionAccount: 'Tài khoản',
     sectionSettings: 'Cài đặt',
+    sectionIntegrations: 'Liên kết',
     fullName: 'Họ và tên',
     email: 'Email',
     phone: 'Số điện thoại',
@@ -51,6 +52,13 @@ export const vi = {
     themeLabel: 'Giao diện',
     languageLabel: 'Ngôn ngữ',
     language: 'Ngôn ngữ / Language',
+    telegram: 'Telegram',
+    telegramDesc: 'Nhận thông báo giao dịch thời gian thực',
+    telegramLinked: 'Đã liên kết',
+    telegramNotLinked: 'Chưa liên kết',
+    telegramConnect: 'Kết nối Telegram',
+    telegramConnecting: 'Đang mở Telegram...',
+    telegramChatId: 'Mã chat',
   },
 
   // ─── Role labels ───────────────────────────────────────────────────

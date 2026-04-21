@@ -17,10 +17,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { WebView } from 'react-native-webview';
 import { EXPO_PUBLIC_API_URL } from '@env';
-import { Primary, Stock } from '@/constants';
+import { Primary, Stock, Gradients } from '@/constants';
 import { useTheme } from '@/context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 
@@ -105,16 +106,24 @@ const SourcePicker: React.FC<SourcePickerProps> = ({ sources, active, onSelect, 
         const isActive = item.code === active;
         return (
           <TouchableOpacity
-            style={[
-              styles.sourcePill,
-              { backgroundColor: isActive ? Primary[600] : colors.bgSubtle, borderColor: isActive ? Primary[600] : colors.borderFaint },
-            ]}
+            style={styles.sourcePillTouchable}
             onPress={() => onSelect(item.code)}
             activeOpacity={0.75}
           >
-            <Text style={[styles.sourcePillText, { color: isActive ? '#fff' : colors.textMuted }]}>
-              {item.name}
-            </Text>
+            {isActive ? (
+              <LinearGradient
+                colors={Gradients.primaryTeal}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.sourcePillActive}
+              >
+                <Text style={[styles.sourcePillText, { color: '#fff' }]}>{item.name}</Text>
+              </LinearGradient>
+            ) : (
+              <View style={[styles.sourcePillInactive, { backgroundColor: colors.bgSubtle, borderColor: colors.borderFaint }]}>
+                <Text style={[styles.sourcePillText, { color: colors.textMuted }]}>{item.name}</Text>
+              </View>
+            )}
           </TouchableOpacity>
         );
       }}
@@ -136,7 +145,7 @@ const ReportRow: React.FC<ReportRowProps> = ({ item, onPress, colors }) => (
     onPress={() => onPress(item)}
     activeOpacity={0.7}
   >
-    <Text style={[styles.reportTicker, { color: Stock.floor }]} numberOfLines={1}>
+    <Text style={[styles.reportTicker, { color: Primary[400] }]} numberOfLines={1}>
       {item.tickers && item.tickers.length > 0 ? item.tickers.join(', ') : '—'}
     </Text>
     <View style={styles.reportMeta}>
@@ -218,8 +227,8 @@ const DetailView: React.FC<DetailViewProps> = ({ report, sourceName, categoryNam
             <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>Mã chứng khoán</Text>
             <View style={styles.tickerRow}>
               {report.tickers.map((t) => (
-                <View key={t} style={[styles.tickerChip, { backgroundColor: 'rgba(6,182,212,0.15)' }]}>
-                  <Text style={[styles.tickerText, { color: Stock.floor }]}>{t}</Text>
+                <View key={t} style={[styles.tickerChip, { backgroundColor: 'rgba(22,163,74,0.15)' }]}>
+                  <Text style={[styles.tickerText, { color: Primary[400] }]}>{t}</Text>
                 </View>
               ))}
             </View>
@@ -398,10 +407,17 @@ export const AnalysisReportModule: React.FC = () => {
         <View style={styles.centered}>
           <Text style={[styles.errorText, { color: colors.textMuted }]}>{error}</Text>
           <TouchableOpacity
-            style={[styles.retryBtn, { backgroundColor: Primary[700] }]}
+            style={[styles.retryBtn, { overflow: 'hidden' }]}
             onPress={() => void fetchPage(1, false, searchTerm, sourceFilter)}
           >
-            <Text style={[styles.retryText, { color: Primary[200] }]}>Thử lại</Text>
+            <LinearGradient
+              colors={Gradients.primaryTeal}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{ paddingHorizontal: 20, paddingVertical: 8 }}
+            >
+              <Text style={[styles.retryText, { color: '#fff' }]}>Thử lại</Text>
+            </LinearGradient>
           </TouchableOpacity>
         </View>
       ) : (
@@ -413,7 +429,7 @@ export const AnalysisReportModule: React.FC = () => {
           )}
           showsVerticalScrollIndicator={false}
           nestedScrollEnabled
-          contentContainerStyle={reports.length === 0 ? styles.emptyContainer : { paddingBottom: 8 }}
+          contentContainerStyle={reports.length === 0 ? styles.emptyContainer : { paddingBottom: tabBarHeight }}
           onEndReached={() => {
             if (hasMore && !loadingMore) {
               void fetchPage(pageIndex + 1, true, searchTerm, sourceFilter);
@@ -463,9 +479,20 @@ const styles = StyleSheet.create({
   // Source filter
   sourceRow: { height: 44 },
   sourceList: { paddingHorizontal: 12, alignItems: 'center', gap: 8, height: 44 },
-  sourcePill: {
-    paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20,
-    borderWidth: 1, alignSelf: 'center',
+  sourcePillTouchable: {
+    borderRadius: 20,
+    alignSelf: 'center',
+  },
+  sourcePillActive: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 20,
+  },
+  sourcePillInactive: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 20,
+    borderWidth: 1,
   },
   sourcePillText: { fontSize: 12, fontWeight: '600' },
 

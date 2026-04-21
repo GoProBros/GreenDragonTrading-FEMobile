@@ -213,6 +213,16 @@ export class ApiService {
         responseTime: new Date().toISOString(),
       };
     } catch (error) {
+      // AbortError is expected when a request is intentionally cancelled (e.g. tab switch).
+      // Silently return a failure response without logging.
+      if (error instanceof Error && error.name === 'AbortError') {
+        return {
+          isSuccess: false,
+          message: 'Aborted',
+          responseTime: new Date().toISOString(),
+        };
+      }
+
       // Network/runtime errors should be caught and converted to a standard ApiResponse.
       if (__DEV__) {
         console.error('API request failed:', error);

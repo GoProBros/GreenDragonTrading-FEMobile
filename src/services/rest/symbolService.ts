@@ -52,7 +52,8 @@ class SymbolService {
       );
 
       if (!res.isSuccess || !res.data) {
-        if (__DEV__) console.warn(
+        // Silently break on abort — this is expected when the filter changes mid-fetch.
+        if (__DEV__ && res.message !== 'Aborted') console.warn(
           `[SymbolService] Failed to fetch ${exchange.toUpperCase()} tickers at page ${pageIndex}: ${res.message}`
         );
         break;
@@ -92,7 +93,8 @@ class SymbolService {
       );
 
       if (!res.isSuccess || !res.data) {
-        if (__DEV__) console.warn(
+        // Silently break on abort — this is expected when the filter changes mid-fetch.
+        if (__DEV__ && res.message !== 'Aborted') console.warn(
           `[SymbolService] Failed to fetch constituents for ${indexCode} at page ${pageIndex}: ${res.message}`
         );
         break;

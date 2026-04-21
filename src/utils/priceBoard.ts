@@ -52,20 +52,29 @@ export function areStringArraysEqual(a: string[], b: string[]): boolean {
   return true;
 }
 
-/** Format a numeric volume to a compact label: 1,234,567 → "1.23Tr". */
+/** Format a numeric volume as full number with comma separators: 1,234,567. */
 export function formatVolume(totalVol: number): string {
-  if (totalVol >= 1_000_000) return `${(totalVol / 1_000_000).toFixed(2)}Tr`;
-  if (totalVol >= 1_000) return `${(totalVol / 1_000).toFixed(0)}N`;
-  if (totalVol > 0) return totalVol.toLocaleString();
+  if (totalVol > 0) return totalVol.toLocaleString('en-US');
   return '--';
 }
 
-/** Trigger a short flash on an Animated.Value (opacity 0 → peak → 0). */
-export function triggerFlash(anim: Animated.Value): void {
-  Animated.sequence([
-    Animated.timing(anim, { toValue: 0.32, duration: 60, useNativeDriver: true }),
-    Animated.timing(anim, { toValue: 0, duration: 420, useNativeDriver: true }),
-  ]).start();
+/**
+ * Trigger a directional price flash on a cell.
+ * anim goes to +1 (up = green) or -1 (down = red), then fades to 0.
+ * Uses useNativeDriver: false so backgroundColor interpolation works on Android.
+ */
+export function triggerPriceFlash(anim: Animated.Value, isUp: boolean): void {
+  anim.setValue(isUp ? 1 : -1);
+  Animated.timing(anim, { toValue: 0, duration: 500, useNativeDriver: false }).start();
+}
+
+/**
+ * Trigger a volume flash on a cell (amber).
+ * anim goes to 1, then fades to 0.
+ */
+export function triggerVolFlash(anim: Animated.Value): void {
+  anim.setValue(1);
+  Animated.timing(anim, { toValue: 0, duration: 500, useNativeDriver: false }).start();
 }
 
 /** Format a price change in VND (raw value, not /1000). Adds + sign for positives. */

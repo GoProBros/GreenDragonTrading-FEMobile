@@ -173,6 +173,17 @@ class AuthService {
   }
 
   /**
+   * Persist updated user data to AsyncStorage (without changing tokens)
+   */
+  async saveUserToStorage(user: UserDto): Promise<void> {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+    } catch (error) {
+      if (__DEV__) console.error('Failed to save user to storage:', error);
+    }
+  }
+
+  /**
    * Lấy user từ AsyncStorage
    */
   async getStoredUser(): Promise<UserDto | null> {

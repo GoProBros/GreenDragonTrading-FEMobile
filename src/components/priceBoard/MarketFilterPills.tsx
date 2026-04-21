@@ -4,7 +4,8 @@
 
 import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
-import { Neutral, Primary } from '@/constants';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Neutral, Gradients } from '@/constants';
 import type { AppColors } from '@/constants';
 import type { MarketFilter } from '@/hooks/priceBoard';
 
@@ -35,23 +36,26 @@ export const MarketFilterPills: React.FC<MarketFilterPillsProps> = ({ filter, on
           <TouchableOpacity
             key={key}
             onPress={() => onChangeFilter(key)}
-            style={{
-              paddingHorizontal: 16,
-              paddingVertical: 7,
-              borderRadius: 20,
-              backgroundColor: isActive ? Primary[600] : colors.bgSubtle,
-              alignSelf: 'center',
-            }}
+            style={{ borderRadius: 20, overflow: 'hidden', alignSelf: 'center' }}
           >
-            <Text
-              style={{
-                fontSize: 13,
-                fontWeight: '600',
-                color: isActive ? Neutral.white : colors.textMuted,
-              }}
-            >
-              {label}
-            </Text>
+            {isActive ? (
+              <LinearGradient
+                colors={Gradients.primaryTeal}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{ paddingHorizontal: 16, paddingVertical: 7 }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: '600', color: Neutral.white }}>
+                  {label}
+                </Text>
+              </LinearGradient>
+            ) : (
+              <View style={{ paddingHorizontal: 16, paddingVertical: 7, backgroundColor: colors.bgSubtle }}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
+                  {label}
+                </Text>
+              </View>
+            )}
           </TouchableOpacity>
         );
       })}

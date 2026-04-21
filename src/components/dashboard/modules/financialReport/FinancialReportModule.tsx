@@ -22,7 +22,8 @@ import {
   LayoutChangeEvent,
 } from 'react-native';
 import Svg, { Path, Line, Rect, Circle, Text as SvgText, G } from 'react-native-svg';
-import { Primary, Neutral, Stock } from '@/constants';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Primary, Neutral, Stock, Gradients } from '@/constants';
 import { useTheme } from '@/context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 
@@ -275,9 +276,14 @@ const TickerSearchBar: React.FC<TickerSearchBarProps> = ({
           )}
         </View>
 
-        <View style={[styles.tickerChip, { backgroundColor: Primary[900] }]}>
-          <Text style={[styles.tickerChipText, { color: Primary[300] }]}>{ticker}</Text>
-        </View>
+        <LinearGradient
+          colors={Gradients.primaryTeal}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.tickerChip}
+        >
+          <Text style={styles.tickerChipText}>{ticker}</Text>
+        </LinearGradient>
       </View>
 
       {showDropdown && (
@@ -326,16 +332,24 @@ const GroupTabs: React.FC<GroupTabsProps> = ({ active, onSelect, mutedColor }) =
         return (
           <TouchableOpacity
             key={g.key}
-            style={[
-              styles.groupTab,
-              { backgroundColor: isActive ? accent : '#1e1e1e' },
-            ]}
+            style={styles.groupTabTouchable}
             onPress={() => onSelect(g.key)}
             activeOpacity={0.75}
           >
-            <Text style={[styles.groupTabText, { color: isActive ? '#000' : mutedColor }]}>
-              {g.label}
-            </Text>
+            {isActive ? (
+              <LinearGradient
+                colors={Gradients.primaryTeal}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.groupTabActive}
+              >
+                <Text style={[styles.groupTabText, { color: '#fff' }]}>{g.label}</Text>
+              </LinearGradient>
+            ) : (
+              <View style={styles.groupTabInactive}>
+                <Text style={[styles.groupTabText, { color: mutedColor }]}>{g.label}</Text>
+              </View>
+            )}
           </TouchableOpacity>
         );
       })}
@@ -381,18 +395,28 @@ const PeriodNavigator: React.FC<PeriodNavigatorProps> = ({
           return (
             <TouchableOpacity
               key={t}
-              style={[
-                styles.periodTypePill,
-                active
-                  ? { backgroundColor: Primary[600] }
-                  : { backgroundColor: 'transparent', borderColor: '#333' },
-              ]}
+              style={styles.periodTypePillTouchable}
               onPress={() => onChangePeriodTab(t)}
               activeOpacity={0.75}
             >
-              <Text style={[styles.periodTypePillText, { color: active ? '#fff' : mutedColor }]}>
-                {t === 'annual' ? 'Hàng Năm' : 'Hàng Quý'}
-              </Text>
+              {active ? (
+                <LinearGradient
+                  colors={Gradients.primaryTeal}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.periodTypePillActive}
+                >
+                  <Text style={[styles.periodTypePillText, { color: '#fff' }]}>
+                    {t === 'annual' ? 'Hàng Năm' : 'Hàng Quý'}
+                  </Text>
+                </LinearGradient>
+              ) : (
+                <View style={styles.periodTypePillInactive}>
+                  <Text style={[styles.periodTypePillText, { color: mutedColor }]}>
+                    {t === 'annual' ? 'Hàng Năm' : 'Hàng Quý'}
+                  </Text>
+                </View>
+              )}
             </TouchableOpacity>
           );
         })}
@@ -434,67 +458,6 @@ const PeriodNavigator: React.FC<PeriodNavigatorProps> = ({
     </View>
   </View>
 );
-
-// ── MetricsTable ──────────────────────────────────────────────────────────────
-
-interface MetricsTableProps {
-  rows: MetricRow[];
-  mutedColor: string;
-  textColor: string;
-  separatorColor: string;
-  activeGroup: IndicatorGroupKey;
-  bottomPadding: number;
-}
-
-const MetricsTable: React.FC<MetricsTableProps> = ({
-  rows,
-  mutedColor,
-  textColor,
-  separatorColor,
-  activeGroup,
-  bottomPadding,
-}) => {
-  const accent = GROUP_ACCENT[activeGroup];
-
-  return (
-    <ScrollView
-      style={styles.metricsScroll}
-      showsVerticalScrollIndicator={false}
-      nestedScrollEnabled
-      contentContainerStyle={{ paddingBottom: bottomPadding + 8 }}
-    >
-      {rows.map((row, idx) => (
-        <View
-          key={row.key}
-          style={[
-            styles.metricTableRow,
-            idx % 2 === 0 && styles.metricTableRowEven,
-            { borderBottomColor: separatorColor },
-          ]}
-        >
-          <Text style={[styles.metricTableLabel, { color: mutedColor }]} numberOfLines={2}>
-            {row.label}
-          </Text>
-          {row.cells.map((cell) => {
-            const cellColor = toneColor(cell.tone) ?? (cell.text === '—' ? '#555' : textColor);
-            return (
-              <Text key={cell.key} style={[styles.metricTableCell, { color: cellColor }]}>
-                {cell.text}
-              </Text>
-            );
-          })}
-          {Array.from({ length: Math.max(0, 4 - row.cells.length) }).map((_, i) => (
-            <Text key={`ec-${i}`} style={[styles.metricTableCell, { color: '#555' }]}>—</Text>
-          ))}
-        </View>
-      ))}
-      {rows.length === 0 && (
-        <Text style={[styles.noMetricsText, { color: mutedColor }]}>Không có chỉ số nào</Text>
-      )}
-      <View style={[styles.tableBottomAccent, { backgroundColor: accent }]} />
-    </ScrollView>
-  );
-};
 
 // ── Main component ────────────────────────────────────────────────────────────
 
@@ -579,15 +542,22 @@ export const FinancialReportModule: React.FC<FinancialReportModuleProps> = ({ ti
             />
           </Svg>
           <Text style={[styles.stateText, { color: colors.textMuted }]}>{error}</Text>
-          <TouchableOpacity style={[styles.retryBtn, { backgroundColor: Primary[700] }]} onPress={reload}>
-            <Text style={[styles.retryText, { color: Primary[200] }]}>Thử lại</Text>
+          <TouchableOpacity style={[styles.retryBtn, { overflow: 'hidden' }]} onPress={reload}>
+            <LinearGradient
+              colors={Gradients.primaryTeal}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{ paddingHorizontal: 24, paddingVertical: 8 }}
+            >
+              <Text style={[styles.retryText, { color: '#fff' }]}>Thử lại</Text>
+            </LinearGradient>
           </TouchableOpacity>
         </View>
       ) : (
         <ScrollView
           style={styles.bodyContainer}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: tabBarHeight + 8 }}
+          contentContainerStyle={{ paddingBottom: tabBarHeight }}
         >
           {/* Chart */}
           <IndicatorChart chartType={chartType} data={chartData} series={chartSeries} />
@@ -645,7 +615,6 @@ export const FinancialReportModule: React.FC<FinancialReportModuleProps> = ({ ti
                   ))}
                 </View>
               ))}
-              <View style={[styles.tableBottomAccent, { backgroundColor: GROUP_ACCENT[activeGroup] }]} />
             </>
           )}
         </ScrollView>
@@ -684,7 +653,7 @@ const styles = StyleSheet.create({
   searchIcon: { marginRight: 6 },
   searchInput: { flex: 1, fontSize: 14, paddingVertical: 0 },
   tickerChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
-  tickerChipText: { fontSize: 13, fontWeight: '700', letterSpacing: 0.5 },
+  tickerChipText: { fontSize: 13, fontWeight: '700', letterSpacing: 0.5, color: '#fff' },
 
   // Search dropdown (absolute)
   searchDropdown: {
@@ -724,6 +693,23 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignSelf: 'center',
   },
+  groupTabTouchable: {
+    borderRadius: 20,
+    alignSelf: 'center',
+  },
+  groupTabActive: {
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderRadius: 20,
+  },
+  groupTabInactive: {
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderRadius: 20,
+    backgroundColor: '#1e1e1e',
+    borderWidth: 1,
+    borderColor: '#333',
+  },
   groupTabText: { fontSize: 13, fontWeight: '600' },
 
   // Period navigator
@@ -740,6 +726,23 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     alignSelf: 'center',
+  },
+  periodTypePillTouchable: {
+    borderRadius: 20,
+    alignSelf: 'center',
+  },
+  periodTypePillActive: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  periodTypePillInactive: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: '#333',
+    borderRadius: 20,
   },
   periodTypePillText: { fontSize: 13, fontWeight: '600' },
   periodNavRow: {
@@ -770,7 +773,6 @@ const styles = StyleSheet.create({
   metricTableLabel: { flex: 1, fontSize: 12, lineHeight: 16, marginRight: 4 },
   metricTableCell: { width: 64, fontSize: 12, fontWeight: '600', textAlign: 'center' },
   noMetricsText: { textAlign: 'center', paddingVertical: 24, fontSize: 13 },
-  tableBottomAccent: { height: 2, marginHorizontal: 12, marginTop: 8, borderRadius: 1 },
 
   // Chart
   chartWrap: {

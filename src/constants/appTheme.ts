@@ -71,7 +71,7 @@ export const darkColors: AppColors = {
 
   gradientScreen: ['#0d0d0d', '#1a1a1a'],
   gradientHeader: ['#111111', '#0d0d0d'],
-  gradientTabBar: ['rgba(13,13,13,0.95)', 'rgba(26,26,26,0.98)'],
+  gradientTabBar: ['#0d0d0d', '#1a1a1a'],
 
   statusBarStyle: 'light-content',
   statusBarBg: '#0d0d0d',
@@ -106,7 +106,7 @@ export const lightColors: AppColors = {
 
   gradientScreen: ['#f0f2f7', '#e8eaf4'],
   gradientHeader: ['#ffffff', '#f5f6fb'],
-  gradientTabBar: ['rgba(255,255,255,0.97)', 'rgba(245,246,251,0.99)'],
+  gradientTabBar: ['#ffffff', '#f5f6fb'],
 
   statusBarStyle: 'dark-content',
   statusBarBg: '#ffffff',
@@ -118,12 +118,13 @@ export const lightColors: AppColors = {
 // ─── Gradient Pairs (pass directly to LinearGradient `colors` prop) ──────────
 
 export const Gradients = {
-  primaryTeal:   ['#16a34a', '#14b8a6'] as const,  // Primary[600] → teal
-  dangerDeep:    ['#ef4444', '#dc2626'] as const,  // Semantic.danger → deep red
-  accentPink:    ['#a855f7', '#ec4899'] as const,  // Accent[500] → pink
-  cyanTeal:      ['#06b6d4', '#14b8a6'] as const,  // Stock.floor → teal
-  advisorGreen:  ['#34C85E', '#2ab84d'] as const,  // Brand.advisor → deep green
-  disabledDark:  ['#333333', '#444444'] as const,  // disabled states
+  primaryTeal:      ['#16a34a', '#14b8a6'] as const,  // Primary[600] → teal
+  dangerDeep:       ['#ef4444', '#dc2626'] as const,  // Semantic.danger → deep red
+  accentPink:       ['#a855f7', '#ec4899'] as const,  // Accent[500] → pink
+  cyanTeal:         ['#06b6d4', '#14b8a6'] as const,  // Stock.floor → teal
+  advisorGreen:     ['#34C85E', '#2ab84d'] as const,  // Brand.advisor → deep green
+  disabledDark:     ['#333333', '#444444'] as const,  // disabled states
+  dashboardPurple:  ['#9333ea', '#a855f7'] as const,  // Accent[600] → Accent[500] – Dashboard tab
 } as const;
 
 // ─── Avatar Gradient Pool ─────────────────────────────────────────────────────
