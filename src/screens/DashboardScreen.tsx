@@ -87,8 +87,16 @@ export const DashboardScreen: React.FC = () => {
           : item.id === 'session-info' ? <SessionInfoModule />
           : item.id === 'order-matching' ? <OrderMatchingModule />
           : item.id === 'heatmap' ? <HeatmapModule />
-          : item.id === 'news' ? <NewsModule onNewsPress={handleNavigateToNews} />
-          : item.id === 'analysis-report' ? <AnalysisReportModule />
+          : item.id === 'news' ? (
+            <View style={{ height: 480 }}>
+              <NewsModule onNewsPress={handleNavigateToNews} embedded />
+            </View>
+          )
+          : item.id === 'analysis-report' ? (
+            <View style={{ height: 520 }}>
+              <AnalysisReportModule />
+            </View>
+          )
           : <ComingSoonModule moduleName={item.name} />}
       </View>
     </View>

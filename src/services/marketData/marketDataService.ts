@@ -261,6 +261,17 @@ class MarketDataService {
     }
   }
 
+  /** Invoke GetCurrentPrices hub method to immediately receive the latest snapshot for given tickers. */
+  async getCurrentPrices(tickers: string[]): Promise<void> {
+    if (!this.connection || this.connection.state !== SignalR.HubConnectionState.Connected) return;
+    const upper = tickers.map(s => s.toUpperCase());
+    try {
+      await this.connection.invoke('GetCurrentPrices', upper);
+    } catch (e) {
+      if (__DEV__) console.error('Failed to get current prices:', e);
+    }
+  }
+
   onAllMarketData(callback: MarketDataCallback): () => void {
     return this.marketSubs.onAllMarketData(callback);
   }

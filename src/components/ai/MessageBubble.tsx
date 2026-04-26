@@ -16,8 +16,8 @@ interface Props {
   msg: LocalMessage;
 }
 
-/** Detect if a string contains HTML tags */
-const containsHtml = (s: string): boolean => /<[a-z][\s\S]*>/i.test(s);
+/** Detect if a string contains HTML tags (opening or closing, e.g. <br>, </br>, <p>) */
+const containsHtml = (s: string): boolean => /<\/?[a-z][\s\S]*>/i.test(s);
 
 export const MessageBubble = React.memo(function MessageBubble({ msg }: Props) {
   const isUser = msg.role === 'user';

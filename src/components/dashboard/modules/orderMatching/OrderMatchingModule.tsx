@@ -43,6 +43,8 @@ export const OrderMatchingModule: React.FC = () => {
     if (prev && prev !== ticker) unsubscribeFromSymbols([prev]);
     prevTickerRef.current = ticker;
     subscribeToSymbols([ticker]);
+    // Pull current snapshot immediately — don't wait for the next server push cycle
+    marketDataService.getCurrentPrices([ticker]).catch(() => {});
   }, [ticker]);
 
   useEffect(() => {
@@ -50,7 +52,7 @@ export const OrderMatchingModule: React.FC = () => {
     if (!isConnected) return;
 
     const unsubRecent = marketDataService.onRecentTradesReceived((recent: RecentTradeDto[]) => {
-      const filtered = recent.filter(t => !t.ticker || t.ticker.toUpperCase() === ticker.toUpperCase());
+      const filtered = recent.filter(t => t.ticker && t.ticker.toUpperCase() === ticker.toUpperCase());
       setTrades(filtered.map(t => ({
         id: ++tradeIdCounter,
         time: t.time,

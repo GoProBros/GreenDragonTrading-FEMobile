@@ -196,7 +196,7 @@ export const AIScreen: React.FC = () => {
           <FlatList
             ref={flatListRef}
             style={{ flex: 1 }}
-            data={messages}
+            data={messages.filter(m => !m.pending)}
             keyExtractor={item => String(item.id)}
             renderItem={renderItem}
             contentContainerStyle={{ paddingTop: 12, paddingBottom: 8, flexGrow: 1 }}

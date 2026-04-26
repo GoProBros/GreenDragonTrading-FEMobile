@@ -44,6 +44,19 @@ export function useAIChatSession(): UseAIChatSessionReturn {
   const [isPendingNew, setIsPendingNew] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const hasHydratedOnceRef = useRef(false);
+  const pollingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelPollingRef = useRef(false);
+
+  const stopPolling = useCallback(() => {
+    cancelPollingRef.current = true;
+    if (pollingTimerRef.current) {
+      clearTimeout(pollingTimerRef.current);
+      pollingTimerRef.current = null;
+    }
+  }, []);
+
+  // Cancel polling on unmount
+  useEffect(() => () => stopPolling(), [stopPolling]);
 
   const loadSession = async (sid: number) => {
     const msgs = await chatService.getSessionDetail(sid);
@@ -142,6 +155,9 @@ export function useAIChatSession(): UseAIChatSessionReturn {
     if (!msg || isSending) return;
     if (!sessionId && !isPendingNew) return;
 
+    // Cancel any previous in-flight polling
+    stopPolling();
+
     setInputText('');
     const tempId = Date.now();
     const tempUserMsg: LocalMessage = {
@@ -150,8 +166,56 @@ export function useAIChatSession(): UseAIChatSessionReturn {
       content: msg,
       createdAt: new Date().toISOString(),
     };
-    setMessages((prev) => [...prev, tempUserMsg]);
+    const pendingAiId = tempId + 1;
+    const pendingAiMsg: LocalMessage = {
+      id: pendingAiId,
+      role: 'assistant',
+      content: '',
+      createdAt: new Date().toISOString(),
+      pending: true,
+    };
+    setMessages((prev) => [...prev, tempUserMsg, pendingAiMsg]);
     setIsSending(true);
+
+    /** Replace the pending AI bubble with a real or error message */
+    const resolvePending = (content: string) => {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === pendingAiId
+            ? { id: Date.now(), role: 'assistant' as const, content, createdAt: new Date().toISOString() }
+            : m,
+        ),
+      );
+      setIsSending(false);
+    };
+
+    /**
+     * Poll the job endpoint every `intervalMs` until the AI response arrives.
+     * Stops on success, error, or unmount.
+     */
+    const startPolling = (jobId: string, intervalMs = 3000) => {
+      cancelPollingRef.current = false;
+      const poll = async () => {
+        if (cancelPollingRef.current) return;
+        try {
+          const res = await chatService.pollAiJob(jobId);
+          if (cancelPollingRef.current) return;
+          // Check both result.aiMessage and root aiMessage for flexibility
+          const aiContent = res?.result?.aiMessage?.content ?? res?.aiMessage?.content;
+          if (aiContent) {
+            resolvePending(aiContent);
+          } else {
+            pollingTimerRef.current = setTimeout(poll, intervalMs);
+          }
+        } catch (e) {
+          if (!cancelPollingRef.current) {
+            if (__DEV__) console.error('[AI Chat] polling error:', e);
+            resolvePending(strings.ai.cannotAnswer);
+          }
+        }
+      };
+      pollingTimerRef.current = setTimeout(poll, intervalMs);
+    };
 
     try {
       let currentSessionId = sessionId;
@@ -180,29 +244,48 @@ export function useAIChatSession(): UseAIChatSessionReturn {
 
       if (!currentSessionId) throw new Error('Không tìm thấy hội thoại để gửi tin nhắn.');
 
-      const result = await chatService.sendMessage(currentSessionId, msg);
-      if (result) {
-        setMessages((prev) => {
-          const without = prev.filter((m) => m.id !== tempId);
-          return [...without, result.userMsg, result.aiMsg];
-        });
+      const data = await chatService.sendMessage(currentSessionId, msg);
+      if (!data) throw new Error(strings.ai.cannotAnswer);
+
+      // Replace optimistic user bubble with confirmed server message
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === tempId
+            ? {
+                id: data.userMessage.id,
+                role: 'user' as const,
+                content: data.userMessage.content,
+                createdAt: data.userMessage.createdAt,
+              }
+            : m,
+        ),
+      );
+
+      if (data.accepted && data.jobId) {
+        // Async path — keep pending bubble, start polling
+        startPolling(data.jobId);
+      } else {
+        // Sync path — AI response is in result.aiMessage
+        resolvePending(data.result?.aiMessage?.content ?? '...');
       }
     } catch (e) {
       if (__DEV__) console.error('[AI Chat] send error:', e);
-      const fallbackAiMsg: LocalMessage = {
-        id: Date.now() + 1,
-        role: 'assistant',
-        content: strings.ai.cannotAnswer,
-        createdAt: new Date().toISOString(),
-      };
+      // Remove pending bubbles and show error
       setMessages((prev) => {
-        const without = prev.filter((m) => m.id !== tempId);
-        return [...without, fallbackAiMsg];
+        const without = prev.filter((m) => m.id !== tempId && m.id !== pendingAiId);
+        return [
+          ...without,
+          {
+            id: Date.now() + 1,
+            role: 'assistant' as const,
+            content: strings.ai.cannotAnswer,
+            createdAt: new Date().toISOString(),
+          },
+        ];
       });
-    } finally {
       setIsSending(false);
     }
-  }, [inputText, sessionId, isSending, isPendingNew, strings.ai]);
+  }, [inputText, sessionId, isSending, isPendingNew, stopPolling, strings.ai]);
 
   return {
     sessionId,

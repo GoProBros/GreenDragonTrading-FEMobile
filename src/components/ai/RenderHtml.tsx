@@ -45,8 +45,8 @@ function renderInline(raw: string, baseColor: string, baseFontSize = 14.5): Reac
 
 export const RenderHtml: React.FC<Props> = ({ html, textColor }) => {
   const blocks = React.useMemo(() => {
-    // Normalise line breaks
-    const src = html.replace(/\r\n/g, '\n').replace(/<br\s*\/?>/gi, '\n');
+    // Normalise line breaks — handle <br>, <br/>, <br />, </br>
+    const src = html.replace(/\r\n/g, '\n').replace(/<\/?\s*br\s*\/?>/gi, '\n');
 
     // Extract block-level elements in order
     const result: Array<{ type: string; content: string }> = [];

@@ -18,6 +18,8 @@ export interface LocalMessage {
   role: 'user' | 'assistant';
   content: string;
   createdAt: string;
+  /** True while waiting for the AI response (typing indicator) */
+  pending?: boolean;
 }
 
 export interface ChatSessionDetail {
@@ -52,9 +54,23 @@ export interface ChatMessageDto {
 }
 
 export interface SendMessageResponse {
-  userMessage: ChatMessageDto;
-  aiMessage: ChatMessageDto;
-  intents: { intent: string; confidence: number }[] | null;
+  /** True when AI is processing asynchronously. Poll jobId for result. */
+  accepted: boolean;
+  /** 'completed' | 'pending' | etc. */
+  status: string;
+  jobId: string | null;
+  pollUrl: string | null;
+  intentHint: string | null;
+  userMessage: ChatMessageDto | null;
+  /**
+   * Nested result with full AI response (sync path, accepted=false).
+   * Null when accepted=true (async job — poll jobId instead).
+   */
+  result: {
+    userMessage: ChatMessageDto;
+    aiMessage: ChatMessageDto;
+    intents: { intent: string; confidence: number }[] | null;
+  } | null;
 }
 
 export interface CreateSessionResponse {

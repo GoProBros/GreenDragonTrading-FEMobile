@@ -72,24 +72,39 @@ export async function getSessionDetail(sessionId: number): Promise<LocalMessage[
   return detail.messages.map(toLocalFromSimple);
 }
 
-/** POST /chat/sessions/{id}/messages â€” send user message, receive AI reply */
+/** POST /chat/sessions/{id}/messages — send user message, receive AI reply or async job */
 export async function sendMessage(
   sessionId: number,
   message: string,
-): Promise<{ userMsg: LocalMessage; aiMsg: LocalMessage } | null> {
+): Promise<SendMessageResponse | null> {
   const res = await apiService.post<SendMessageResponse>(
     `/chat/sessions/${sessionId}/messages`,
     { message },
   );
   if (!res.isSuccess) {
-    throw new Error(res.message || 'KhÃ´ng thá»ƒ gá»­i tin nháº¯n Ä‘áº¿n AI');
+    throw new Error(res.message || 'Không thể gửi tin nhắn đến AI');
   }
-  const data = res.data;
-  if (!data) return null;
-  return {
-    userMsg: toLocalFromDto(data.userMessage, 'user'),
-    aiMsg: toLocalFromDto(data.aiMessage, 'assistant'),
-  };
+  return res.data ?? null;
+}
+
+/** GET /chat/jobs/{jobId} — poll async AI job status */
+export async function pollAiJob(jobId: string): Promise<{
+  status?: string;
+  accepted?: boolean;
+  result?: { aiMessage?: ChatMessageDto | null } | null;
+  aiMessage?: ChatMessageDto | null;
+} | null> {
+  const res = await apiService.get<{
+    jobId?: string;
+    status?: string;
+    accepted?: boolean;
+    result?: { aiMessage?: ChatMessageDto | null } | null;
+    aiMessage?: ChatMessageDto | null;
+  }>(`/chat/jobs/${jobId}`);
+  if (!res.isSuccess) {
+    throw new Error(res.message || 'Không thể kiểm tra trạng thái AI');
+  }
+  return res.data ?? null;
 }
 
 export async function setPreferredAiSessionId(sessionId: number | null): Promise<void> {

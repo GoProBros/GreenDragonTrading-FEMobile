@@ -129,6 +129,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onNewsPress, embedded = 
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          nestedScrollEnabled
           refreshControl={
             <RefreshControl
               refreshing={refreshing}

@@ -204,6 +204,7 @@ const DetailView: React.FC<DetailViewProps> = ({ report, sourceName, categoryNam
           { paddingBottom: bottomPadding + 8 },
         ]}
         showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
       >
         {/* Meta grid */}
         <View style={styles.metaGrid}>
