@@ -1,4 +1,4 @@
-# KafiStock Mobile
+# KF Stock Mobile
 
 Ứng dụng quản lý kho hàng di động được xây dựng với Expo, React Native, và NativeWind (Tailwind CSS).
 
@@ -14,7 +14,7 @@
 ## 📁 Cấu trúc thư mục
 
 ```
-KafiStockMobile/
+KF StockMobile/
 ├── app/                      # Expo Router (file-based routing)
 │   ├── (tabs)/              # Tab navigation group
 │   │   ├── _layout.tsx      # Tab layout configuration
@@ -187,4 +187,4 @@ MIT
 
 ---
 
-Phát triển bởi KafiStock Team ☕
+Phát triển bởi KF Stock Team ☕

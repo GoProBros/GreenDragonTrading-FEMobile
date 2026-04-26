@@ -1,0 +1,1 @@
+export { WorkspaceSwitcherModal } from './WorkspaceSwitcherModal';

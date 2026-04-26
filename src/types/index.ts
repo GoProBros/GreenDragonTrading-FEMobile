@@ -1,3 +1,5 @@
+export type { ApiResponse, PaginatedResponse } from './api';
+
 export type ThemeMode = 'light' | 'dark';
 
 export interface User {
@@ -20,6 +22,7 @@ export type RootStackParamList = {
   Main: undefined;
   Notification: undefined;
   UserProfile: undefined;
+  ChangePassword: undefined;
   AddModule: undefined;
   AIChatHistory: {
     activeSessionId?: number;
@@ -28,16 +31,22 @@ export type RootStackParamList = {
   StockDetail: {
     ticker: string;
   };
-  NewsDetail: {
-    newsItem: {
-      id: string;
-      time: string;
-      title: string;
-      imageUrl?: string;
-      content?: string;
-      source?: string;
-      category?: string;
+  ChatConversation: {
+    sessionId: number;
+    /** 0=System, 1=AI, 2=Direct */
+    sessionType: number;
+    title: string;
+    otherParticipant?: {
+      userId: string;
+      username: string;
+      avatarUrl?: string | null;
     };
+  };
+  NewsDetail: {
+    newsId: number;
+  };
+  Policy: {
+    type: 'privacy' | 'terms' | 'security';
   };
 };
 
@@ -51,15 +60,14 @@ export type MainTabParamList = {
   AI: undefined;
   GroupHub: undefined;
   Dashboard: undefined;
-  NewsDetail: {
-    newsItem: {
-      id: string;
-      time: string;
-      title: string;
-      imageUrl?: string;
-      content?: string;
-      source?: string;
-      category?: string;
-    };
-  };
 };
+
+// Make root stack types globally available so untyped `useNavigation()` calls
+// and parent-navigator lookups resolve to the correct route names + params.
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace ReactNavigation {
+    interface RootParamList extends RootStackParamList {}
+  }
+}
+

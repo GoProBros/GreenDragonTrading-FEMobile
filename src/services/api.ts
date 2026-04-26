@@ -4,17 +4,27 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ApiResponse } from '../types/auth';
+import { ApiResponse } from '@/types/auth';
 import { EXPO_PUBLIC_API_URL } from '@env';
+import notificationHubService from '@/services/notification/notificationHubService';
 
-const API_BASE_URL = `${EXPO_PUBLIC_API_URL ?? 'https://chung-khoan-api.techleaf.pro'}/api/v1`;
+const FALLBACK_API_URL = 'https://chung-khoan-api.techleaf.pro';
+if (__DEV__ && !EXPO_PUBLIC_API_URL) {
+  console.warn('[ApiService] EXPO_PUBLIC_API_URL is not set — falling back to hardcoded URL. Set it in your .env file.');
+}
+const API_BASE_URL = `${EXPO_PUBLIC_API_URL ?? FALLBACK_API_URL}/api/v1`;
 
 export class ApiService {
   private static instance: ApiService;
   private accessToken: string | null = null;
   private tokenLoaded: Promise<void>;
-  private isRefreshing: boolean = false;
-  private refreshSubscribers: Array<(token: string) => void> = [];
+  private refreshPromise: Promise<string | null> | null = null;
+  private unauthorizedHandler: (() => void) | null = null;
+
+  /** Register a callback to be invoked when all token refresh attempts fail (401). */
+  setUnauthorizedHandler(handler: (() => void) | null) {
+    this.unauthorizedHandler = handler;
+  }
 
   private constructor() {
     // Load token asynchronously
@@ -31,13 +41,11 @@ export class ApiService {
   private async loadToken(): Promise<void> {
     try {
       this.accessToken = await AsyncStorage.getItem('accessToken');
-      if (this.accessToken) {
-        console.log('Token loaded successfully');
-      } else {
-        console.log('No token found in storage');
+      if (__DEV__) {
+        console.log(this.accessToken ? 'Token loaded successfully' : 'No token found in storage');
       }
     } catch (error) {
-      console.error('Failed to load token:', error);
+      if (__DEV__) console.error('Failed to load token:', error);
     }
   }
 
@@ -50,24 +58,15 @@ export class ApiService {
     }
   }
 
-  private onRefreshed(token: string) {
-    this.refreshSubscribers.forEach(callback => callback(token));
-    this.refreshSubscribers = [];
-  }
-
-  private addRefreshSubscriber(callback: (token: string) => void) {
-    this.refreshSubscribers.push(callback);
-  }
-
   private async refreshAccessToken(): Promise<string | null> {
     try {
       const refreshToken = await AsyncStorage.getItem('refreshToken');
       if (!refreshToken) {
-        console.log('No refresh token available');
+        if (__DEV__) console.log('No refresh token available');
         return null;
       }
 
-      console.log('Attempting to refresh token...');
+      if (__DEV__) console.log('Attempting to refresh token...');
       
       const response = await fetch(`${API_BASE_URL}/auth/refresh-token`, {
         method: 'POST',
@@ -78,7 +77,7 @@ export class ApiService {
       });
 
       if (!response.ok) {
-        console.log('Token refresh failed:', response.status);
+        if (__DEV__) console.log('Token refresh failed:', response.status);
         // Clear all tokens if refresh fails
         await AsyncStorage.multiRemove(['accessToken', 'refreshToken', 'user', 'expiresAt']);
         this.accessToken = null;
@@ -99,13 +98,15 @@ export class ApiService {
         ]);
         
         this.accessToken = newAccessToken;
-        console.log('Token refreshed successfully');
+        // Reconnect SignalR notification hub immediately with the refreshed token.
+        notificationHubService.reconnectAfterTokenRefresh();
+        if (__DEV__) console.log('Token refreshed successfully');
         return newAccessToken;
       }
 
       return null;
     } catch (error) {
-      console.error('Token refresh error:', error);
+      if (__DEV__) console.error('Token refresh error:', error);
       return null;
     }
   }
@@ -129,9 +130,9 @@ export class ApiService {
 
       if (this.accessToken && !headers['Authorization']) {
         headers['Authorization'] = `Bearer ${this.accessToken}`;
-        console.log('Request with token:', endpoint);
+        if (__DEV__) console.log('Request with token:', endpoint);
       } else {
-        console.log('Request without token:', endpoint);
+        if (__DEV__) console.log('Request without token:', endpoint);
       }
 
       const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -143,21 +144,23 @@ export class ApiService {
       const contentType = response.headers.get('content-type');
       const hasJsonContent = contentType && contentType.includes('application/json');
       
-      console.log('Response status:', response.status);
-      console.log('Response content-type:', contentType);
+      if (__DEV__) {
+        console.log('Response status:', response.status);
+        console.log('Response content-type:', contentType);
+      }
       
       let data: unknown = null;
       
       // Chỉ parse JSON nếu có content và là JSON
       if (hasJsonContent) {
         const text = await response.text();
-        console.log('Response text:', text ? text.substring(0, 200) : 'empty');
+        if (__DEV__) console.log('Response text:', text ? text.substring(0, 200) : 'empty');
         // Chỉ parse nếu có nội dung
         if (text) {
           try {
             data = JSON.parse(text);
           } catch (parseError) {
-            console.warn('Failed to parse response JSON:', parseError);
+            if (__DEV__) console.warn('Failed to parse response JSON:', parseError);
             data = null;
           }
         }
@@ -168,29 +171,21 @@ export class ApiService {
       if (!response.ok) {
         // Nếu là 401 Unauthorized, thử refresh token
         if (response.status === 401) {
-          console.log('Unauthorized - attempting token refresh');
-          
-          if (!this.isRefreshing) {
-            this.isRefreshing = true;
-            const newToken = await this.refreshAccessToken();
-            this.isRefreshing = false;
+          if (__DEV__) console.log('Unauthorized - attempting token refresh');
 
-            if (newToken) {
-              this.onRefreshed(newToken);
-              // Retry the original request with new token
-              return this.request<T>(endpoint, options);
-            } else {
-              // Refresh failed, clear token and return error
-              await this.setToken(null);
-            }
-          } else {
-            // Wait for token refresh to complete
-            return new Promise((resolve) => {
-              this.addRefreshSubscriber((token: string) => {
-                // Retry with new token
-                resolve(this.request<T>(endpoint, options));
-              });
+          // Promise-lock: tất cả 401 đồng thời dùng chung 1 refresh request
+          if (!this.refreshPromise) {
+            this.refreshPromise = this.refreshAccessToken().finally(() => {
+              this.refreshPromise = null;
             });
+          }
+          const newToken = await this.refreshPromise;
+
+          if (newToken) {
+            return this.request<T>(endpoint, options);
+          } else {
+            await this.setToken(null);
+            this.unauthorizedHandler?.();
           }
         }
         
@@ -200,7 +195,7 @@ export class ApiService {
             : null;
 
         // 4xx from backend can be expected business errors (e.g. wrong email/password).
-        console.warn(`API business error [${response.status}] ${endpoint}:`, errorPayload ?? data);
+        if (__DEV__) console.log(`API business error [${response.status}] ${endpoint}:`, errorPayload?.message ?? response.status);
         
         // Return error response
         return {
@@ -218,12 +213,24 @@ export class ApiService {
         responseTime: new Date().toISOString(),
       };
     } catch (error) {
+      // AbortError is expected when a request is intentionally cancelled (e.g. tab switch).
+      // Silently return a failure response without logging.
+      if (error instanceof Error && error.name === 'AbortError') {
+        return {
+          isSuccess: false,
+          message: 'Aborted',
+          responseTime: new Date().toISOString(),
+        };
+      }
+
       // Network/runtime errors should be caught and converted to a standard ApiResponse.
-      console.error('API request failed:', error);
-      console.error('Error details:', {
-        endpoint,
-        message: error instanceof Error ? error.message : 'Unknown error',
-      });
+      if (__DEV__) {
+        console.error('API request failed:', error);
+        console.error('Error details:', {
+          endpoint,
+          message: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
 
       return {
         isSuccess: false,
@@ -233,18 +240,18 @@ export class ApiService {
     }
   }
 
-  async get<T>(endpoint: string): Promise<ApiResponse<T>> {
-    return this.request<T>(endpoint, { method: 'GET' });
+  async get<T>(endpoint: string, signal?: AbortSignal): Promise<ApiResponse<T>> {
+    return this.request<T>(endpoint, { method: 'GET', signal });
   }
 
-  async post<T>(endpoint: string, body?: any): Promise<ApiResponse<T>> {
+  async post<T>(endpoint: string, body?: unknown): Promise<ApiResponse<T>> {
     return this.request<T>(endpoint, {
       method: 'POST',
       body: body ? JSON.stringify(body) : undefined,
     });
   }
 
-  async put<T>(endpoint: string, body?: any): Promise<ApiResponse<T>> {
+  async put<T>(endpoint: string, body?: unknown): Promise<ApiResponse<T>> {
     return this.request<T>(endpoint, {
       method: 'PUT',
       body: body ? JSON.stringify(body) : undefined,
@@ -253,6 +260,63 @@ export class ApiService {
 
   async delete<T>(endpoint: string): Promise<ApiResponse<T>> {
     return this.request<T>(endpoint, { method: 'DELETE' });
+  }
+
+  async patch<T>(endpoint: string, body?: unknown): Promise<ApiResponse<T>> {
+    return this.request<T>(endpoint, {
+      method: 'PATCH',
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  }
+
+  /**
+   * POST with multipart/form-data (file upload).
+   * Do NOT set Content-Type — fetch auto-adds the multipart boundary.
+   */
+  async postFormData<T>(endpoint: string, formData: FormData): Promise<ApiResponse<T>> {
+    try {
+      await this.tokenLoaded;
+      const headers: Record<string, string> = {};
+      if (this.accessToken) {
+        headers['Authorization'] = `Bearer ${this.accessToken}`;
+      }
+      const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+        method: 'POST',
+        body: formData,
+        headers,
+      });
+      const contentType = response.headers.get('content-type');
+      let data: unknown = null;
+      if (contentType?.includes('application/json')) {
+        const text = await response.text();
+        if (text) {
+          try { data = JSON.parse(text); } catch { data = null; }
+        }
+      }
+      if (!response.ok) {
+        if (response.status === 401) {
+          const newToken = await this.refreshAccessToken();
+          if (newToken) return this.postFormData<T>(endpoint, formData);
+          await this.setToken(null);
+          this.unauthorizedHandler?.();
+        }
+        const err = data as Partial<ApiResponse<T>> | null;
+        return {
+          isSuccess: false,
+          message: err?.message ?? `HTTP ${response.status}`,
+          validationErrors: err?.validationErrors,
+          responseTime: new Date().toISOString(),
+        };
+      }
+      if (data && typeof data === 'object') return data as ApiResponse<T>;
+      return { isSuccess: true, message: 'Success', responseTime: new Date().toISOString() };
+    } catch (error) {
+      return {
+        isSuccess: false,
+        message: error instanceof Error ? error.message : 'Đã xảy ra lỗi kết nối',
+        responseTime: new Date().toISOString(),
+      };
+    }
   }
 }
 

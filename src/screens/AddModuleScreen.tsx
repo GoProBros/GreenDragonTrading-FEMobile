@@ -8,34 +8,32 @@ import {
   View,
   Text,
   StatusBar,
-  SafeAreaView,
   ScrollView,
   TouchableOpacity,
   Image,
   Dimensions,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Primary, Neutral } from '@/constants';
+import { Primary, Neutral, darkColors } from '@/constants';
 import Svg, { Path } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { useModules } from '@/context';
+import type { Module } from '@/context/ModuleContext';
+import type { RootStackParamList } from '@/types';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - 48) / 2; // 2 columns with padding
 
-interface Module {
-  id: string;
-  name: string;
-  image: number;
-}
-
 const MODULES_WITH_DATA = new Set<string>([
   'global-stock-chart',
-  'news',
   'session-info',
   'order-matching',
   'heatmap',
+  'news',
+  'analysis-report',
+  'financial-report',
 ]);
 
 // Import all images at the top level
@@ -45,7 +43,6 @@ const ModuleImages = {
   'vn-stock-chart': require('../../assets/images/ModulePreviews/vn-stock-chart.png'),
   'global-stock-chart': require('../../assets/images/ModulePreviews/global-stock-chart.png'),
   'financial-report': require('../../assets/images/ModulePreviews/financial-report.png'),
-  'financial-report-pro': require('../../assets/images/ModulePreviews/financial-report-pro.png'),
   'news': require('../../assets/images/ModulePreviews/news.png'),
   'session-info': require('../../assets/images/ModulePreviews/session-info.png'),
   'order-matching': require('../../assets/images/ModulePreviews/order-matching.png'),
@@ -70,9 +67,9 @@ const AVAILABLE_MODULES: Module[] = [
     image: ModuleImages['financial-report'],
   },
   {
-    id: 'financial-report-pro',
-    name: 'Báo cáo tài chính Pro',
-    image: ModuleImages['financial-report-pro'],
+    id: 'analysis-report',
+    name: 'Báo cáo phân tích',
+    image: ModuleImages['analysis-report'],
   },
   {
     id: 'news',
@@ -138,11 +135,11 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ module, index, onAdd }) => {
     >
       <View className="bg-white/[0.05] rounded-xl overflow-hidden border border-white/[0.08]">
         {/* Module Image */}
-        <View className="bg-[#1a1a1a] p-3 items-center justify-center" style={{ height: 160 }}>
+        <View className="p-3 items-center justify-center" style={{ height: 160, backgroundColor: darkColors.bgCardAlt }}>
           {!imageError ? (
             <Image
               source={module.image}
-              style={{ width: '100%', height: '100%', borderRadius: 8, backgroundColor: '#000000' }}
+              style={{ width: '100%', height: '100%', borderRadius: 8, backgroundColor: Neutral.black }}
               resizeMode="contain"
               onError={() => setImageError(true)}
             />
@@ -173,7 +170,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ module, index, onAdd }) => {
             disabled={!isAvailable}
           >
             <LinearGradient
-              colors={isAvailable ? ['#22c55e', '#16a34a'] : ['#3f3f46', '#2a2a2a']}
+              colors={isAvailable ? [Primary[500], Primary[600]] : ['#3f3f46', '#2a2a2a']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               className="flex-row items-center justify-center py-2.5"
@@ -181,7 +178,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ module, index, onAdd }) => {
               {isAvailable ? (
                 <>
                   <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" style={{ marginRight: 6 }}>
-                    <Path d="M12 5v14m-7-7h14" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" />
+                    <Path d="M12 5v14m-7-7h14" stroke={Neutral.white} strokeWidth="2.5" strokeLinecap="round" />
                   </Svg>
                   <Text className="text-[13px] font-bold text-white">Thêm</Text>
                 </>
@@ -197,7 +194,7 @@ const ModuleCard: React.FC<ModuleCardProps> = ({ module, index, onAdd }) => {
 };
 
 export const AddModuleScreen: React.FC = () => {
-  const navigation = useNavigation<StackNavigationProp<any>>();
+  const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
   const { addModule } = useModules();
 
   const handleAddModule = (module: Module) => {
@@ -207,10 +204,10 @@ export const AddModuleScreen: React.FC = () => {
 
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0d0d0d" translucent={false} />
-      <SafeAreaView className="flex-1 bg-[#0d0d0d]">
+      <StatusBar barStyle="light-content" backgroundColor={darkColors.bgScreen} translucent={false} />
+      <SafeAreaView className="flex-1" style={{ backgroundColor: darkColors.bgScreen }}>
         <LinearGradient
-          colors={['#0d0d0d', '#1a1a1a']}
+          colors={[darkColors.bgScreen, darkColors.bgCardAlt]}
           className="flex-1"
         >
           {/* Header */}
@@ -222,7 +219,7 @@ export const AddModuleScreen: React.FC = () => {
               <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
                 <Path
                   d="M15 18l-6-6 6-6"
-                  stroke="#ffffff"
+                  stroke={Neutral.white}
                   strokeWidth="2.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"

@@ -1,23 +1,43 @@
 {
   "expo": {
-    "name": "KafiStockMobile",
+    "name": "KF Stock",
     "slug": "kafi-stock-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "kafistock",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/images/KF Stock_Logo.png",
     "assetBundlePatterns": [
       "**/*"
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.kafistock.mobile"
+      "bundleIdentifier": "com.kafistock.mobile",
+      "icon": "./assets/images/KF Stock_Logo.png"
     },
     "android": {
-      "package": "com.kafistock.mobile"
+      "package": "com.kafistock.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/KF Stock_Logo_Adaptive.png",
+        "backgroundColor": "#2d2f3e"
+      }
     },
-    "web": {},
-    "plugins": [],
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-image-picker",
+      "@react-native-google-signin/google-signin",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/KF Stock_Logo.png",
+          "color": "#2d2f3e",
+          "sounds": []
+        }
+      ]
+    ],
     "extra": {
       "eas": {
         "projectId": "7d27914c-1d7f-43ab-b830-62869ef4878b"

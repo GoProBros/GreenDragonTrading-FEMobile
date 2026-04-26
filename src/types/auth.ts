@@ -11,6 +11,8 @@ export interface UserDto {
   role: string;
   isEmailVerified: boolean;
   subscriptionLevel?: string;
+  telegramChatId?: string | null;
+  isTelegramLinked?: boolean;
 }
 
 export interface AuthResponse {
@@ -20,13 +22,7 @@ export interface AuthResponse {
   user: UserDto;
 }
 
-export interface ApiResponse<T = any> {
-  isSuccess: boolean;
-  message: string;
-  data?: T;
-  validationErrors?: Record<string, string[]>;
-  responseTime: string;
-}
+export type { ApiResponse, PaginatedResponse } from './api';
 
 export interface RegisterRequest {
   email: string;
@@ -55,15 +51,8 @@ export interface ForgotPasswordRequest {
 
 export interface ResetPasswordRequest {
   email: string;
-  otp: string;
+  resetToken: string;
   newPassword: string;
 }
 
-export interface PaginatedResponse<T> {
-  items: T[];
-  pageIndex: number;
-  totalPages: number;
-  totalCount: number;
-  hasPreviousPage: boolean;
-  hasNextPage: boolean;
-}
+// PaginatedResponse is re-exported from './api'

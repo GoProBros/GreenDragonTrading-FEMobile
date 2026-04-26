@@ -1,5 +1,5 @@
 /**
- * KafiStock Design System - Typography
+ * KF Stock Design System - Typography
  * Font sizes, weights, và line heights
  */
 
@@ -116,11 +116,4 @@ export const Typography = {
     fontWeight: FontWeights.medium,
     fontFamily: 'monospace',
   },
-};
-
-export default {
-  FontSizes,
-  FontWeights,
-  LineHeights,
-  Typography,
 };

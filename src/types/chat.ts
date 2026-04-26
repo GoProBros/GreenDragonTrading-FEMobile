@@ -18,6 +18,8 @@ export interface LocalMessage {
   role: 'user' | 'assistant';
   content: string;
   createdAt: string;
+  /** True while waiting for the AI response (typing indicator) */
+  pending?: boolean;
 }
 
 export interface ChatSessionDetail {
@@ -52,13 +54,84 @@ export interface ChatMessageDto {
 }
 
 export interface SendMessageResponse {
-  userMessage: ChatMessageDto;
-  aiMessage: ChatMessageDto;
-  intents: { intent: string; confidence: number }[] | null;
+  /** True when AI is processing asynchronously. Poll jobId for result. */
+  accepted: boolean;
+  /** 'completed' | 'pending' | etc. */
+  status: string;
+  jobId: string | null;
+  pollUrl: string | null;
+  intentHint: string | null;
+  userMessage: ChatMessageDto | null;
+  /**
+   * Nested result with full AI response (sync path, accepted=false).
+   * Null when accepted=true (async job — poll jobId instead).
+   */
+  result: {
+    userMessage: ChatMessageDto;
+    aiMessage: ChatMessageDto;
+    intents: { intent: string; confidence: number }[] | null;
+  } | null;
 }
 
 export interface CreateSessionResponse {
   id: number;
   title: string;
+  /** Session type returned by server (0=System, 1=AI, 2=Direct). */
+  sessionType: number;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
   messages: ChatMessageDto[];
+}
+
+// ─── Direct Chat ─────────────────────────────────────────────────────────────
+
+export interface DirectChatParticipant {
+  userId: string;
+  username: string;
+  avatarUrl?: string | null;
+}
+
+export interface DirectSessionListItem {
+  sessionId: number;
+  otherParticipant: DirectChatParticipant;
+  lastMessageContent?: string | null;
+  lastMessageSenderId?: string | null;
+  lastMessageAt?: string | null;
+  myLastReadAt?: string | null;
+  myLastReadMessageId?: number | null;
+  hasUnread: boolean;
+  updatedAt: string;
+}
+
+export interface DirectChatSession {
+  sessionId: number;
+  isNew: boolean;
+  otherParticipant: DirectChatParticipant;
+  createdAt: string;
+  updatedAt: string;
+  myLastReadAt?: string | null;
+  myLastReadMessageId?: number | null;
+}
+
+export interface DirectMessage {
+  id: number;
+  sessionId: number;
+  senderId: string;
+  senderName: string;
+  content: string;
+  createdAt: string;
+  isFromCurrentUser: boolean;
+}
+
+/** Full session detail — works for AI, Direct, and System sessions */
+export interface SessionDetailFull {
+  id: number;
+  title: string;
+  sessionType: number | string;
+  summary: string | null;
+  lastReadAt: string | null;
+  lastReadMessageId: number | null;
+  otherParticipant?: DirectChatParticipant | null;
+  messages: ChatMessageSimpleDto[];
 }

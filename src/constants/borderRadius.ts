@@ -1,5 +1,5 @@
 /**
- * KafiStock Design System - Border Radius
+ * KF Stock Design System - Border Radius
  * Giá trị border radius cho components
  */
 
@@ -13,5 +13,3 @@ export const BorderRadius = {
   xxl: 24,
   full: 9999,
 };
-
-export default BorderRadius;

@@ -1,5 +1,5 @@
 /**
- * KafiStock Design System - Spacing
+ * KF Stock Design System - Spacing
  * Hệ thống spacing dựa trên base unit 4px
  * Tất cả giá trị đều là bội số của 4
  */
@@ -45,5 +45,3 @@ export const ComponentSpacing = {
   gap: Spacing[2],                  // 8px
   gapLarge: Spacing[4],             // 16px
 };
-
-export default Spacing;
