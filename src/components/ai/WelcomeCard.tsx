@@ -7,7 +7,6 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/context';
-import { useLanguage } from '@/context';
 import { Semantic } from '@/constants';
 
 interface Props {
@@ -16,7 +15,6 @@ interface Props {
 
 export const WelcomeCard: React.FC<Props> = ({ onSelect }) => {
   const { colors } = useTheme();
-  const { strings } = useLanguage();
   return (
     <View style={{ paddingHorizontal: 20, paddingTop: 32, alignItems: 'center' }}>
       <LinearGradient
@@ -28,12 +26,12 @@ export const WelcomeCard: React.FC<Props> = ({ onSelect }) => {
           <Path d="M8 10h8M8 14h5" stroke={Semantic.dangerLight} strokeWidth="1.5" strokeLinecap="round" />
         </Svg>
       </LinearGradient>
-      <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginBottom: 6 }}>{strings.ai.welcomeTitle}</Text>
+      <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginBottom: 6 }}>{'Xin chào! Tôi là KF AI'}</Text>
       <Text style={{ color: colors.textMuted, fontSize: 14, textAlign: 'center', lineHeight: 20, marginBottom: 28 }}>
-        {strings.ai.welcomeSubtitle}
+        {'Hỏi tôi bất cứ điều gì về thị trường chứng khoán Việt Nam'}
       </Text>
       <View style={{ width: '100%', gap: 10 }}>
-        {strings.ai.suggestions.map((q, i) => (
+        {(['Phân tích cổ phiếu VCB hôm nay', 'VN-INDEX đang ở vùng hỗ trợ nào?', 'Cổ phiếu nào đáng mua tuần này?'] as string[]).map((q, i) => (
           <TouchableOpacity
             key={i}
             onPress={() => onSelect(q)}

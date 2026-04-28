@@ -5,7 +5,6 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Notifications from 'expo-notifications';
 import {
   ThemeProvider,
-  LanguageProvider,
   ModuleProvider,
   WatchlistProvider,
   MarketDataProvider,
@@ -51,7 +50,6 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ThemeProvider>
-          <LanguageProvider>
             <AuthProvider>
               <MarketDataProvider>
                 <WatchlistProvider>
@@ -64,7 +62,6 @@ export default function App() {
                 </WatchlistProvider>
               </MarketDataProvider>
             </AuthProvider>
-          </LanguageProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

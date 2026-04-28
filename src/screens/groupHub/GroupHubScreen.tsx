@@ -24,7 +24,7 @@ import type { StackNavigationProp } from '@react-navigation/stack';
 
 import { Neutral, Primary, Semantic, Stock, Gradients } from '@/constants';
 import { useTheme } from '@/context';
-import { useLanguage, useNotifications } from '@/context';
+import { useNotifications } from '@/context';
 import { useHeaderInsets } from '@/hooks/shared';
 import { useGroupHubData } from '@/hooks/groupHub';
 import * as chatService from '@/services/rest/chatService';
@@ -51,7 +51,6 @@ export const GroupHubScreen: React.FC = () => {
   const data = useGroupHubData();
   const { setUnreadCount } = useNotifications();
   const { colors } = useTheme();
-  const { strings } = useLanguage();
   const headerTop = useHeaderInsets();
 
   const [activeTab, setActiveTab] = useState<0 | 1>(0);
@@ -152,7 +151,7 @@ export const GroupHubScreen: React.FC = () => {
     />
   );
 
-  const TABS = [strings.groupHub.messages, strings.groupHub.notifications];
+  const TABS = ['Tin nhắn', 'Thông báo'];
 
   return (
     <>
@@ -189,12 +188,12 @@ export const GroupHubScreen: React.FC = () => {
                   letterSpacing: -0.3,
                 }}
               >
-                {activeTab === 0 ? strings.groupHub.messages : strings.groupHub.notifications}
+                {activeTab === 0 ? 'Tin nhắn' : 'Thông báo'}
               </Text>
               <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 1 }}>
                 {activeTab === 0
-                  ? strings.groupHub.messagesSubtitle
-                  : strings.groupHub.notificationsSubtitle}
+                  ? 'Kết nối & trò chuyện'
+                  : 'Cập nhật từ hệ thống'}
               </Text>
             </View>
 
@@ -318,7 +317,7 @@ export const GroupHubScreen: React.FC = () => {
                 paddingVertical: 10,
               }}
             >
-              <Text style={{ color: Primary[400], fontWeight: '600' }}>{strings.common.retry}</Text>
+              <Text style={{ color: Primary[400], fontWeight: '600' }}>{'Thử lại'}</Text>
             </TouchableOpacity>
           </View>
         ) : activeTab === 0 ? (

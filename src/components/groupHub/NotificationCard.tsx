@@ -8,7 +8,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { Accent, Stock } from '@/constants';
 import { useTheme } from '@/context';
-import { useLanguage } from '@/context';
 import type { ChatMessageSimpleDto } from '@/types/chat';
 import { formatRelative } from './utils';
 
@@ -38,7 +37,6 @@ interface NotificationCardProps {
 export const NotificationCard = React.memo<NotificationCardProps>(({ item, isRead, onPress }) => {
   const timeStr = formatRelative(item.createdAt);
   const { colors } = useTheme();
-  const { strings } = useLanguage();
 
   const plainText = stripHtml(item.content);
   const lines = plainText.split('\n').filter((l) => l.trim().length > 0);
@@ -109,7 +107,7 @@ export const NotificationCard = React.memo<NotificationCardProps>(({ item, isRea
             marginBottom: 4,
           }}
         >
-          {strings.groupHub.systemNotification}
+          {'Thông báo hệ thống'}
         </Text>
 
         <Text

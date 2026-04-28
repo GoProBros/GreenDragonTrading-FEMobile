@@ -17,7 +17,6 @@ import { Primary, Neutral, Semantic } from '@/constants';
 import type { RootStackParamList } from '@/types';
 import type { ChatSessionListItem } from '@/types/chat';
 import * as chatService from '@/services/rest/chatService';
-import { useLanguage } from '@/context';
 
 type NavigationType = StackNavigationProp<RootStackParamList, 'AIChatHistory'>;
 
@@ -30,7 +29,6 @@ export const AIChatHistoryScreen: React.FC = () => {
   const route = useRoute();
   const params = (route.params as HistoryRouteParams | undefined) ?? undefined;
   const headerTop = useHeaderInsets();
-  const { strings } = useLanguage();
 
   const [sessions, setSessions] = useState<ChatSessionListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -52,7 +50,7 @@ export const AIChatHistoryScreen: React.FC = () => {
         await loadSessions();
       } catch (error) {
         if (__DEV__) console.error('[AI History] load error:', error);
-        setErrorMessage(error instanceof Error ? error.message : strings.ai.cannotLoadHistory);
+        setErrorMessage(error instanceof Error ? error.message : 'Không thể tải lịch sử hội thoại.');
       } finally {
         setIsLoading(false);
       }
@@ -68,7 +66,7 @@ export const AIChatHistoryScreen: React.FC = () => {
       await loadSessions();
     } catch (error) {
       if (__DEV__) console.error('[AI History] refresh error:', error);
-        setErrorMessage(error instanceof Error ? error.message : strings.ai.cannotRefreshHistory);
+        setErrorMessage(error instanceof Error ? error.message : 'Không thể làm mới lịch sử hội thoại.');
     } finally {
       setIsRefreshing(false);
     }
@@ -130,7 +128,7 @@ export const AIChatHistoryScreen: React.FC = () => {
               fontWeight: isActive ? '700' : '500',
             }}
           >
-            {item.title || strings.ai.untitledSession}
+            {item.title || 'Hội thoại AI'}
           </Text>
           <Text style={{ color: Neutral.gray500, fontSize: 12, marginTop: 2 }}>{updatedAt}</Text>
         </View>
@@ -182,9 +180,9 @@ export const AIChatHistoryScreen: React.FC = () => {
           </TouchableOpacity>
 
           <View style={{ flex: 1 }}>
-            <Text style={{ color: Neutral.white, fontSize: 18, fontWeight: '700' }}>{strings.ai.historyTitle}</Text>
+            <Text style={{ color: Neutral.white, fontSize: 18, fontWeight: '700' }}>{'Lịch sử hội thoại'}</Text>
             <Text style={{ color: Neutral.gray400, fontSize: 12, marginTop: 2 }}>
-              {strings.ai.historySubtitle(sessions.length)}
+              {`${sessions.length} hội thoại AI`}
             </Text>
           </View>
         </View>
@@ -207,7 +205,7 @@ export const AIChatHistoryScreen: React.FC = () => {
           >
             <Text style={{ color: Neutral.gray200, fontSize: 12, flex: 1 }}>{errorMessage}</Text>
             <TouchableOpacity onPress={handleRefresh}>
-              <Text style={{ color: Primary[400], fontSize: 12, fontWeight: '700' }}>{strings.common.retry}</Text>
+              <Text style={{ color: Primary[400], fontSize: 12, fontWeight: '700' }}>{'Thử lại'}</Text>
             </TouchableOpacity>
           </View>
         ) : null}
@@ -215,13 +213,13 @@ export const AIChatHistoryScreen: React.FC = () => {
         {isLoading ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
             <ActivityIndicator size="large" color={Primary[400]} />
-            <Text style={{ color: Neutral.gray400, marginTop: 10, fontSize: 14 }}>{strings.ai.historyLoading}</Text>
+            <Text style={{ color: Neutral.gray400, marginTop: 10, fontSize: 14 }}>{'Đang tải lịch sử...'}</Text>
           </View>
         ) : sessions.length === 0 ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
-            <Text style={{ color: Neutral.white, fontSize: 16, fontWeight: '600', marginBottom: 8 }}>{strings.ai.historyEmpty}</Text>
+            <Text style={{ color: Neutral.white, fontSize: 16, fontWeight: '600', marginBottom: 8 }}>{'Chưa có hội thoại'}</Text>
             <Text style={{ color: Neutral.gray400, textAlign: 'center', fontSize: 13 }}>
-              {strings.ai.historyEmptySubtitle}
+              {'Hãy quay lại AI và bắt đầu một cuộc trò chuyện mới.'}
             </Text>
           </View>
         ) : (
