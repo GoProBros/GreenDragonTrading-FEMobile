@@ -14,7 +14,7 @@ import { Primary, Neutral, Accent, Semantic, Gradients } from '@/constants';
 import { useTheme, useAuth } from '@/context';
 import type { Module } from '@/context';
 
-import { useModules, useLanguage } from '@/context';
+import { useModules } from '@/context';
 
 import { useHeaderInsets } from '@/hooks/shared';
 import { useWorkspaceModal } from '@/hooks/dashboard';
@@ -65,7 +65,6 @@ export const DashboardScreen: React.FC = () => {
   } = useModules();
   const { isAuthenticated } = useAuth();
   const { colors } = useTheme();
-  const { strings } = useLanguage();
   const headerTop = useHeaderInsets();
 
   const modal = useWorkspaceModal({ createNewWorkspace, renameWorkspace, deleteCurrentWorkspace });
@@ -120,14 +119,14 @@ export const DashboardScreen: React.FC = () => {
             style={{ paddingHorizontal: 20, paddingTop: headerTop, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: colors.borderFaint }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ color: colors.textPrimary, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>{strings.dashboard.title}</Text>
+              <Text style={{ color: colors.textPrimary, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>{'Dashboard'}</Text>
               <TouchableOpacity
                 onPress={() => { modal.openPicker(); void refreshWorkspace(); }}
                 className="px-3 py-2 rounded-lg flex-row items-center"
                 style={{ backgroundColor: colors.bgSubtle }}
               >
                 <Text className="text-[12px] font-semibold mr-1" style={{ color: Accent[500] }}>
-                  {isWorkspaceLoading ? strings.common.loading : selectedWorkspaceName}
+                  {isWorkspaceLoading ? 'Đang tải...' : selectedWorkspaceName}
                 </Text>
                 <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
                   <Path d="M6 9l6 6 6-6" stroke={Accent[500]} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -142,7 +141,7 @@ export const DashboardScreen: React.FC = () => {
                 <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" style={{ marginRight: 10 }}>
                   <Path d="M12 5v14m-7-7h14" stroke={Neutral.white} strokeWidth="2.5" strokeLinecap="round" />
                 </Svg>
-                <Text className="text-[16px] font-bold text-white">{strings.dashboard.addModule}</Text>
+                <Text className="text-[16px] font-bold text-white">{'Thêm Module'}</Text>
               </LinearGradient>
             </TouchableOpacity>
           </View>
@@ -162,8 +161,8 @@ export const DashboardScreen: React.FC = () => {
                     <Rect x="14" y="14" width="7" height="7" rx="1.5" stroke={Neutral.gray400} strokeWidth="2" />
                   </Svg>
                 </View>
-                <Text className="text-[16px] font-semibold mb-2" style={{ color: colors.textSecondary }}>{strings.dashboard.emptyTitle}</Text>
-                <Text className="text-[14px] text-center px-8" style={{ color: colors.textMuted }}>{strings.dashboard.emptySubtitle}</Text>
+                <Text className="text-[16px] font-semibold mb-2" style={{ color: colors.textSecondary }}>{'Chưa có module'}</Text>
+                <Text className="text-[14px] text-center px-8" style={{ color: colors.textMuted }}>{'Nhấn "Thêm Module" để bắt đầu tuỳ chỉnh trang chủ của bạn'}</Text>
               </View>
             ) : (
               modules.map(renderModuleItem)

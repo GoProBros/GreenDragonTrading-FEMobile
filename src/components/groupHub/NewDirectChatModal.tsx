@@ -15,7 +15,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { Neutral, Semantic, Stock, Gradients } from '@/constants';
 import { useTheme } from '@/context';
-import { useLanguage } from '@/context';
 
 interface NewDirectChatModalProps {
   visible: boolean;
@@ -37,7 +36,6 @@ export const NewDirectChatModal: React.FC<NewDirectChatModalProps> = ({
   onClose,
 }) => {
   const { colors } = useTheme();
-  const { strings } = useLanguage();
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -68,7 +66,7 @@ export const NewDirectChatModal: React.FC<NewDirectChatModalProps> = ({
             <Text
               style={{ flex: 1, color: colors.textPrimary, fontSize: 18, fontWeight: '700' }}
             >
-              {strings.groupHub.newChatTitle}
+              {'Cuộc trò chuyện mới'}
             </Text>
             <TouchableOpacity onPress={onClose} style={{ padding: 6 }}>
               <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
@@ -83,7 +81,7 @@ export const NewDirectChatModal: React.FC<NewDirectChatModalProps> = ({
           </View>
 
           <Text style={{ color: colors.textMuted, fontSize: 13, marginBottom: 18, lineHeight: 19 }}>
-            {strings.groupHub.newChatDescription}
+            {'Nhập email hoặc số điện thoại của người bạn muốn nhắn tin'}
           </Text>
 
           <View
@@ -100,7 +98,7 @@ export const NewDirectChatModal: React.FC<NewDirectChatModalProps> = ({
             <TextInput
               value={searchInput}
               onChangeText={onChangeSearch}
-              placeholder={strings.groupHub.newChatModalPlaceholder}
+              placeholder={'Email hoặc số điện thoại...'}
               placeholderTextColor={colors.textPlaceholder}
               style={{ color: colors.textPrimary, fontSize: 15 }}
               autoCapitalize="none"

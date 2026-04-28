@@ -26,7 +26,6 @@ import { Primary, Neutral, Semantic, darkColors, Gradients } from '@/constants';
 
 import Svg, { Path, Circle } from 'react-native-svg';
 import { useAuth, useTheme } from '@/context';
-import { useLanguage } from '@/context';
 import { LogoutConfirmDialog } from '@/components/more';
 import { userService } from '@/services/rest';
 import { getTelegramStartLink, buildTelegramUrl } from '@/services/rest/telegramService';
@@ -118,7 +117,6 @@ export const UserProfileScreen: React.FC = () => {
   const navigation = useNavigation();
   const { user, logout, isLoading, refreshUser } = useAuth();
   const { colors, isDark, toggleTheme } = useTheme();
-  const { strings, locale, setLocale } = useLanguage();
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
   const [avatarBust, setAvatarBust] = useState(Date.now());
   const [avatarFailed, setAvatarFailed] = useState(false);
@@ -212,15 +210,17 @@ export const UserProfileScreen: React.FC = () => {
     : user?.email?.[0]?.toUpperCase() ?? '?';
 
   const roleKey = user?.role?.toLowerCase() as 'admin' | 'premium' | 'user' | undefined;
-  const roleLabel = (roleKey && roleKey in strings.role) ? strings.role[roleKey as keyof typeof strings.role] : strings.role.user;
+  const ROLE_LABELS: Record<string, string> = { admin: 'Quản trị viên', premium: 'Premium', user: 'Người dùng' };
+  const roleLabel = (roleKey && ROLE_LABELS[roleKey]) ? ROLE_LABELS[roleKey] : 'Người dùng';
   const roleColors = getRoleColors(user?.role);
 
   const subscriptionKey = user?.subscriptionLevel?.toLowerCase();
+  const SUBSCRIPTION_LABELS: Record<string, string> = { free: 'Miễn phí', vip: 'VIP', 'vip 1': 'VIP 1', 'vip 2': 'VIP 2', 'vip 3': 'VIP 3' };
   const subscriptionLabel = subscriptionKey
-    ? ((strings.subscription as Record<string, string>)[subscriptionKey] ?? user.subscriptionLevel)
-    : strings.subscription.free;
+    ? (SUBSCRIPTION_LABELS[subscriptionKey] ?? user.subscriptionLevel)
+    : 'Miễn phí';
 
-  const displayName = user?.fullName ?? strings.profile.defaultUser;
+  const displayName = user?.fullName ?? 'Người dùng';
   const displayEmail = user?.email ?? '';
   const isTelegramLinked = Boolean(user?.isTelegramLinked && user?.telegramChatId);
 
@@ -245,43 +245,9 @@ export const UserProfileScreen: React.FC = () => {
                 <Path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill={colors.textSecondary} />
               </Svg>
             </TouchableOpacity>
-            <Text style={{ color: colors.textPrimary, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>{strings.profile.title}</Text>
+            <Text style={{ color: colors.textPrimary, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>{'Tài khoản'}</Text>
 
-            {/* Language toggle */}
-            <View style={{ marginLeft: 'auto', flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-              {(['vi', 'en'] as const).map(lang => (
-                <TouchableOpacity
-                  key={lang}
-                  onPress={() => setLocale(lang)}
-                  hitSlop={{ top: 8, right: 4, bottom: 8, left: 4 }}
-                  style={{ borderRadius: 8 }}
-                >
-                  {locale === lang ? (
-                    <LinearGradient
-                      colors={Gradients.primaryTeal}
-                      start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-                      style={{ paddingHorizontal: 9, paddingVertical: 5, borderRadius: 8 }}
-                    >
-                      <Text style={{ color: 'white', fontSize: 11, fontWeight: '700' }}>
-                        {lang.toUpperCase()}
-                      </Text>
-                    </LinearGradient>
-                  ) : (
-                    <View style={{
-                      paddingHorizontal: 9, paddingVertical: 5,
-                      backgroundColor: 'transparent',
-                      borderWidth: 1, borderColor: colors.borderMedium,
-                      borderRadius: 8,
-                    }}>
-                      <Text style={{ color: colors.textSecondary, fontSize: 11, fontWeight: '600' }}>
-                        {lang.toUpperCase()}
-                      </Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              ))}
-
-            </View>
+            <View style={{ marginLeft: 'auto' }} />
           </View>
 
           <ScrollView
@@ -390,15 +356,15 @@ export const UserProfileScreen: React.FC = () => {
             </View>
 
             {/* ── Personal Info ── */}
-            <SectionCard title={strings.profile.sectionPersonal}>
+            <SectionCard title={'Thông tin cá nhân'}>
               <InfoRow
                 icon={
                   <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
                     <Path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z" fill={Primary[400]} />
                   </Svg>
                 }
-                label={strings.profile.fullName}
-                value={user?.fullName ?? strings.common.notSet}
+                label={'Họ và tên'}
+                value={user?.fullName ?? 'Chưa cập nhật'}
                 valueColor={user?.fullName ? colors.textPrimary : colors.textMuted}
               />
               <InfoRow
@@ -407,7 +373,7 @@ export const UserProfileScreen: React.FC = () => {
                     <Path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" fill={Primary[400]} />
                   </Svg>
                 }
-                label={strings.profile.email}
+                label={'Email'}
                 value={displayEmail}
               />
               <InfoRow
@@ -416,14 +382,14 @@ export const UserProfileScreen: React.FC = () => {
                     <Path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1-9.4 0-17-7.6-17-17 0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z" fill={Primary[400]} />
                   </Svg>
                 }
-                label={strings.profile.phone}
-                value={user?.phoneNumber ?? strings.common.notSet}
+                label={'Số điện thoại'}
+                value={user?.phoneNumber ?? 'Chưa cập nhật'}
                 valueColor={user?.phoneNumber ? colors.textPrimary : colors.textMuted}
               />
             </SectionCard>
 
             {/* ── Account ── */}
-            <SectionCard title={strings.profile.sectionAccount}>
+            <SectionCard title={'Tài khoản'}>
               {user?.subscriptionLevel && (
                 <InfoRow
                   icon={
@@ -431,7 +397,7 @@ export const UserProfileScreen: React.FC = () => {
                       <Path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm4.24 16L12 15.45 7.77 18l1.12-4.81-3.73-3.23 4.92-.42L12 5l1.92 4.53 4.92.42-3.73 3.23L16.23 18z" fill={Semantic.warning} />
                     </Svg>
                   }
-                  label={strings.profile.subscription}
+                  label={'Gói dịch vụ'}
                   value={subscriptionLabel}
                   valueColor='#fbbf24'
                 />
@@ -449,10 +415,10 @@ export const UserProfileScreen: React.FC = () => {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '500', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 2 }}>
-                    {strings.profile.emailVerification}
+                    {'Xác thực email'}
                   </Text>
                   <Text style={{ color: user?.isEmailVerified ? Primary[500] : Semantic.warning, fontSize: 14, fontWeight: '600' }}>
-                    {user?.isEmailVerified ? strings.profile.verified : strings.profile.notVerified}
+                    {user?.isEmailVerified ? 'Đã xác thực' : 'Chưa xác thực'}
                   </Text>
                 </View>
                 {!user?.isEmailVerified && (
@@ -461,14 +427,14 @@ export const UserProfileScreen: React.FC = () => {
                     borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5,
                     borderWidth: 1, borderColor: 'rgba(245,158,11,0.3)',
                   }}>
-                    <Text style={{ color: Semantic.warning, fontSize: 11, fontWeight: '700' }}>{strings.profile.verify}</Text>
+                    <Text style={{ color: Semantic.warning, fontSize: 11, fontWeight: '700' }}>{'Xác thực'}</Text>
                   </View>
                 )}
               </View>
             </SectionCard>
 
             {/* ── Liên kết ── */}
-            <SectionCard title={strings.profile.sectionIntegrations}>
+            <SectionCard title={'Liên kết'}>
               <View style={{
                 flexDirection: 'row', alignItems: 'center',
                 paddingVertical: 14, paddingHorizontal: 16,
@@ -488,12 +454,12 @@ export const UserProfileScreen: React.FC = () => {
                 {/* Info */}
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: '600', marginBottom: 2 }}>
-                    {strings.profile.telegram}
+                    {'Telegram'}
                   </Text>
                   <Text style={{ color: colors.textMuted, fontSize: 12 }}>
                     {isTelegramLinked
-                      ? `${strings.profile.telegramChatId}: ${user?.telegramChatId}`
-                      : strings.profile.telegramDesc}
+                      ? `Mã chat: ${user?.telegramChatId}`
+                      : 'Nhận thông báo giao dịch thời gian thực'}
                   </Text>
                 </View>
 
@@ -509,7 +475,7 @@ export const UserProfileScreen: React.FC = () => {
                       fontSize: 11, fontWeight: '700',
                       color: isTelegramLinked ? '#22c55e' : '#f59e0b',
                     }}>
-                      {isTelegramLinked ? strings.profile.telegramLinked : strings.profile.telegramNotLinked}
+                      {isTelegramLinked ? 'Đã liên kết' : 'Chưa liên kết'}
                     </Text>
                   </View>
 
@@ -526,7 +492,7 @@ export const UserProfileScreen: React.FC = () => {
                         style={{ borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}
                       >
                         <Text style={{ color: 'white', fontSize: 11, fontWeight: '700' }}>
-                          {connectingTelegram ? strings.profile.telegramConnecting : strings.profile.telegramConnect}
+                          {connectingTelegram ? 'Đang mở Telegram...' : 'Kết nối Telegram'}
                         </Text>
                       </LinearGradient>
                     </TouchableOpacity>
@@ -588,7 +554,7 @@ export const UserProfileScreen: React.FC = () => {
                   <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
                     <Path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z" fill="white" />
                   </Svg>
-                  <Text style={{ color: 'white', fontSize: 15, fontWeight: '700' }}>{strings.profile.logout}</Text>
+                  <Text style={{ color: 'white', fontSize: 15, fontWeight: '700' }}>{'Đăng xuất'}</Text>
                 </LinearGradient>
               </TouchableOpacity>
             </View>

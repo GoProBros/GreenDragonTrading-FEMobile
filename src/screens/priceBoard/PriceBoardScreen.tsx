@@ -29,7 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Neutral, Primary } from '@/constants';
 import type { RootStackParamList, MainTabParamList } from '@/types';
-import { useWatchlist, useMarketDataActions, useLanguage } from '@/context';
+import { useWatchlist, useMarketDataActions } from '@/context';
 import { useTheme } from '@/context';
 import { useHeaderInsets } from '@/hooks/shared';
 import { useMarketIndices, useMarketTickers, useSymbolSearch } from '@/hooks/priceBoard';
@@ -77,7 +77,6 @@ const TAB_ANALYSIS = 6;
 
 export const PriceBoardScreen: React.FC = () => {
   const { colors } = useTheme();
-  const { strings } = useLanguage();
   const insets = useSafeAreaInsets();
   const headerTop = useHeaderInsets();
   const tabBarHeight = useBottomTabBarHeight();
@@ -85,13 +84,13 @@ export const PriceBoardScreen: React.FC = () => {
   const navigation = useNavigation<PriceBoardNavProp>();
 
   const tabs = [
-    strings.priceBoard.tabWatchlist,
-    strings.priceBoard.tabMarket,
-    strings.priceBoard.tabOverview,
-    strings.priceBoard.tabChart,
-    strings.priceBoard.tabNews,
-    strings.priceBoard.tabFinancial,
-    strings.priceBoard.tabAnalysis,
+    'Danh mục',
+    'Thị trường',
+    'Tổng quan',
+    'Biểu đồ',
+    'Tin tức',
+    'Tài chính',
+    'Phân tích',
   ];
 
   const {
@@ -281,7 +280,7 @@ export const PriceBoardScreen: React.FC = () => {
               results={searchResults}
               isSearching={isSearchingSymbols}
               onSelectResult={handleSelectSearchResult}
-              placeholder={strings.priceBoard.searchPlaceholder}
+              placeholder={'Tìm mã chứng khoán...'}
               colors={colors}
             />
 
@@ -342,9 +341,9 @@ export const PriceBoardScreen: React.FC = () => {
               selectedName={selectedWatchlistName}
               hasWatchlists={watchlists.length > 0}
               isWatchlistSelected={!!selectedWatchlistId}
-              placeholder={strings.priceBoard.selectWatchlist}
-              addTickerLabel={strings.priceBoard.addTicker}
-              createLabel={strings.priceBoard.createNew}
+              placeholder={'Chọn danh mục'}
+              addTickerLabel={'Thêm mã'}
+              createLabel={'Tạo mới'}
               onPickerPress={() => setShowWatchlistPicker(true)}
               onAddTickerPress={() => setShowAddTickerModal(true)}
               onCreatePress={() => setShowCreateWatchlist(true)}
@@ -359,13 +358,13 @@ export const PriceBoardScreen: React.FC = () => {
               style={{ backgroundColor: colors.bgSubtle, borderBottomColor: colors.borderFaint }}
             >
               <Text className="flex-1 text-[13px] font-semibold" style={{ color: colors.textMuted }}>
-                {strings.priceBoard.colTicker}
+                {'Mã CK'}
               </Text>
               <Text
                 className="flex-1 text-[13px] font-semibold text-right"
                 style={{ color: colors.textMuted }}
               >
-                {strings.priceBoard.colPrice}
+                {'Khớp'}
               </Text>
               <Text
                 className="flex-1 text-[13px] font-semibold text-center"
@@ -377,7 +376,7 @@ export const PriceBoardScreen: React.FC = () => {
                 className="flex-[1.2] text-[13px] font-semibold text-right"
                 style={{ color: colors.textMuted }}
               >
-                {strings.priceBoard.colVolume}
+                {'Tổng KL'}
               </Text>
               {activeTab === TAB_WATCHLIST && <View className="w-[30px]" />}
             </View>
@@ -388,7 +387,7 @@ export const PriceBoardScreen: React.FC = () => {
             !watchlistFetched ? (
               <WatchlistLoadingState
                 paddingBottom={listPaddingBottom}
-                loadingLabel={strings.common.loading}
+                loadingLabel={'Đang tải...'}
                 colors={colors}
               />
             ) : watchlistError && watchlists.length === 0 ? (
@@ -402,9 +401,9 @@ export const PriceBoardScreen: React.FC = () => {
             ) : watchlists.length === 0 ? (
               <NoWatchlistsState
                 paddingBottom={listPaddingBottom}
-                title={strings.priceBoard.noWatchlist}
-                subtitle={strings.priceBoard.noWatchlistSubtitle}
-                ctaLabel={strings.priceBoard.createWatchlist}
+                title={'Chưa có danh mục'}
+                subtitle={'Tạo danh mục đầu tiên để theo dõi cổ phiếu yêu thích'}
+                ctaLabel={'Tạo danh mục mới'}
                 onCreate={() => setShowCreateWatchlist(true)}
                 colors={colors}
               />
@@ -426,8 +425,8 @@ export const PriceBoardScreen: React.FC = () => {
             ) : (
               <EmptyTickersState
                 paddingBottom={listPaddingBottom}
-                title={strings.priceBoard.emptyWatchlist}
-                subtitle={strings.priceBoard.emptyWatchlistSubtitle}
+                title={'Danh mục trống'}
+                subtitle={'Thêm mã cổ phiếu vào danh mục này'}
                 colors={colors}
               />
             )
@@ -435,7 +434,7 @@ export const PriceBoardScreen: React.FC = () => {
             isMarketLoading ? (
               <WatchlistLoadingState
                 paddingBottom={listPaddingBottom}
-                loadingLabel={strings.common.loading}
+                loadingLabel={'Đang tải...'}
                 colors={colors}
               />
             ) : (
@@ -494,8 +493,8 @@ export const PriceBoardScreen: React.FC = () => {
           visible={showWatchlistPicker}
           watchlists={watchlists}
           selectedId={selectedWatchlistId}
-          title={strings.priceBoard.chooseWatchlist}
-          createLabel={strings.priceBoard.createWatchlist}
+          title={'Chọn danh mục'}
+          createLabel={'Tạo danh mục mới'}
           tickerCountLabel={(count) => `${count} mã`}
           onSelect={handleSelectWatchlist}
           onCreatePress={() => {
@@ -511,9 +510,9 @@ export const PriceBoardScreen: React.FC = () => {
           name={newWatchlistName}
           onChangeName={setNewWatchlistName}
           isSubmitting={isCreating}
-          title={strings.priceBoard.createWatchlist}
-          inputLabel={strings.priceBoard.watchlistNameLabel}
-          placeholder={strings.priceBoard.watchlistNamePlaceholder}
+          title={'Tạo danh mục mới'}
+          inputLabel={'Tên danh mục'}
+          placeholder={'VD: Danh mục cổ phiếu yêu thích'}
           cancelLabel="Hủy"
           confirmLabel="Tạo"
           onCancel={() => {
@@ -533,7 +532,7 @@ export const PriceBoardScreen: React.FC = () => {
 
         <WatchlistActionErrorModal
           message={watchlistActionError}
-          title={strings.priceBoard.cannotPerform}
+          title={'Không thể thực hiện'}
           dismissLabel="Đã hiểu"
           onDismiss={clearWatchlistActionError}
           colors={colors}

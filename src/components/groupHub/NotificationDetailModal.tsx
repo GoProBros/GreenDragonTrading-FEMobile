@@ -7,7 +7,6 @@ import { Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Stock } from '@/constants';
 import { useTheme } from '@/context';
-import { useLanguage } from '@/context';
 import { RenderHtml } from '@/components/ai';
 import type { ChatMessageSimpleDto } from '@/types/chat';
 
@@ -21,7 +20,6 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
   onClose,
 }) => {
   const { colors } = useTheme();
-  const { strings } = useLanguage();
   if (!msg) return null;
 
   const timeStr = new Date(msg.createdAt).toLocaleString('vi-VN', {
@@ -92,7 +90,7 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: '700' }}>
-                {strings.groupHub.systemNotification}
+                {'Thông báo hệ thống'}
               </Text>
               <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 1 }}>{timeStr}</Text>
             </View>

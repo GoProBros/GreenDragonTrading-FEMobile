@@ -10,7 +10,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import * as chatService from '@/services/rest/chatService';
 import type { LocalMessage, ChatSessionListItem } from '@/types/chat';
-import { useLanguage } from '@/context';
 
 export interface UseAIChatSessionReturn {
   sessionId: number | null;
@@ -32,7 +31,6 @@ export interface UseAIChatSessionReturn {
 }
 
 export function useAIChatSession(): UseAIChatSessionReturn {
-  const { strings } = useLanguage();
 
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [sessions, setSessions] = useState<ChatSessionListItem[]>([]);
@@ -100,7 +98,7 @@ export function useAIChatSession(): UseAIChatSessionReturn {
       } catch (e) {
         if (!mounted) return;
         if (__DEV__) console.error('[AI Chat] init error:', e);
-        setErrorMessage(e instanceof Error ? e.message : strings.ai.cannotLoad);
+        setErrorMessage(e instanceof Error ? e.message : 'Không thể tải AI Chat. Vui lòng thử lại.');
       } finally {
         if (mounted) {
           hasHydratedOnceRef.current = true;
@@ -210,7 +208,7 @@ export function useAIChatSession(): UseAIChatSessionReturn {
         } catch (e) {
           if (!cancelPollingRef.current) {
             if (__DEV__) console.error('[AI Chat] polling error:', e);
-            resolvePending(strings.ai.cannotAnswer);
+            resolvePending('Xin lỗi, tôi chưa thể trả lời lúc này. Vui lòng thử lại sau.');
           }
         }
       };
@@ -223,7 +221,7 @@ export function useAIChatSession(): UseAIChatSessionReturn {
       if (isPendingNew) {
         const sessionTitle = msg.length > 45 ? `${msg.slice(0, 45)}…` : msg;
         const createdSession = await chatService.createSession(sessionTitle);
-        if (!createdSession) throw new Error(strings.ai.cannotCreate);
+        if (!createdSession) throw new Error('Không thể tạo hội thoại mới.');
 
         const newSession: ChatSessionListItem = {
           id: createdSession.id,
@@ -245,7 +243,7 @@ export function useAIChatSession(): UseAIChatSessionReturn {
       if (!currentSessionId) throw new Error('Không tìm thấy hội thoại để gửi tin nhắn.');
 
       const data = await chatService.sendMessage(currentSessionId, msg);
-      if (!data) throw new Error(strings.ai.cannotAnswer);
+      if (!data) throw new Error('Không thể gửi tin nhắn.');
 
       // Replace optimistic user bubble with confirmed server message
       setMessages((prev) =>
@@ -278,14 +276,14 @@ export function useAIChatSession(): UseAIChatSessionReturn {
           {
             id: Date.now() + 1,
             role: 'assistant' as const,
-            content: strings.ai.cannotAnswer,
+            content: 'Xin lỗi, tôi chưa thể trả lời lúc này. Vui lòng thử lại sau.',
             createdAt: new Date().toISOString(),
           },
         ];
       });
       setIsSending(false);
     }
-  }, [inputText, sessionId, isSending, isPendingNew, stopPolling, strings.ai]);
+  }, [inputText, sessionId, isSending, isPendingNew, stopPolling]);
 
   return {
     sessionId,

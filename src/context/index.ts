@@ -1,7 +1,6 @@
 // Global
 export { AuthProvider, useAuth } from './global/AuthContext';
 export { ThemeProvider, useTheme } from './global/ThemeContext';
-export { LanguageProvider, useLanguage } from './global/LanguageContext';
 
 // PriceBoard
 export { MarketDataProvider, useMarketData, useMarketDataActions } from './priceBoard/MarketDataContext';

@@ -27,7 +27,6 @@ import type { StackNavigationProp } from '@react-navigation/stack';
 import type { LocalMessage } from '@/types/chat';
 import type { RootStackParamList, MainTabParamList } from '@/types';
 import { useTheme } from '@/context';
-import { useLanguage } from '@/context';
 import { Semantic, Gradients, SCROLL_TO_END_DELAY_MS } from '@/constants';
 import { useAIChatSession } from '@/hooks/ai';
 
@@ -45,7 +44,6 @@ export const AIScreen: React.FC = () => {
   const headerTop = useHeaderInsets();
   const tabBarHeight = useBottomTabBarHeight();
   const { colors } = useTheme();
-  const { strings } = useLanguage();
   const flatListRef = useRef<FlatList>(null);
 
   const {
@@ -89,7 +87,7 @@ export const AIScreen: React.FC = () => {
   ), []);
 
   const activeTitle = isPendingNew
-    ? strings.ai.newChat
+    ? 'Đoạn chat mới'
     : sessions.find((s) => s.id === sessionId)?.title || 'AI Assistant';
 
   // useBottomTabBarHeight() returns the full rendered height of the custom tab bar,
@@ -140,7 +138,7 @@ export const AIScreen: React.FC = () => {
               </Svg>
             </View>
             <Text style={{ color: colors.textMuted, fontSize: 11 }}>
-              {sessions.length > 0 ? strings.ai.sessionCount(sessions.length) : strings.ai.assistantSubtitle}
+              {sessions.length > 0 ? `${sessions.length} hội thoại` : 'Trợ lý phân tích chứng khoán'}
             </Text>
           </View>
         </TouchableOpacity>
@@ -182,7 +180,7 @@ export const AIScreen: React.FC = () => {
           }}>
             <Text style={{ color: Semantic.dangerFaint, fontSize: 12, flex: 1 }}>{errorMessage}</Text>
             <TouchableOpacity onPress={handleRefreshSessions}>
-              <Text style={{ color: Semantic.dangerLight, fontSize: 12, fontWeight: '700' }}>{strings.common.retry}</Text>
+              <Text style={{ color: Semantic.dangerLight, fontSize: 12, fontWeight: '700' }}>{'Thử lại'}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -190,7 +188,7 @@ export const AIScreen: React.FC = () => {
         {isLoading ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
             <ActivityIndicator size="large" color={Semantic.danger} />
-            <Text style={{ color: colors.textMuted, marginTop: 12, fontSize: 14 }}>{strings.common.loading}</Text>
+            <Text style={{ color: colors.textMuted, marginTop: 12, fontSize: 14 }}>{'Đang tải...'}</Text>
           </View>
         ) : (
           <FlatList
@@ -230,7 +228,7 @@ export const AIScreen: React.FC = () => {
             <TextInput
               value={inputText}
               onChangeText={setInputText}
-              placeholder={strings.ai.inputPlaceholder}
+              placeholder={'Nhập tin nhắn...'}
               placeholderTextColor={colors.textPlaceholder}
               style={{ color: colors.textPrimary, fontSize: 15, lineHeight: 22, padding: 0 }}
               multiline

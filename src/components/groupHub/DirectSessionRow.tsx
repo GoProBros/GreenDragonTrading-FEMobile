@@ -7,7 +7,6 @@ import { Image, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stock } from '@/constants';
 import { useTheme } from '@/context';
-import { useLanguage } from '@/context';
 import type { DirectSessionListItem } from '@/types/chat';
 import { formatRelative, getAvatarGradient } from './utils';
 import { EXPO_PUBLIC_API_URL } from '@env';
@@ -29,7 +28,6 @@ export const DirectSessionRow = React.memo<DirectSessionRowProps>(({ item, onPre
   const initial = name.trim().charAt(0).toUpperCase();
   const timeStr = formatRelative(item.lastMessageAt ?? item.updatedAt);
   const { colors } = useTheme();
-  const { strings } = useLanguage();
   const [avatarFailed, setAvatarFailed] = useState(false);
   const avatarUri = buildAvatarUri(item.otherParticipant.userId);
 
@@ -102,7 +100,7 @@ export const DirectSessionRow = React.memo<DirectSessionRowProps>(({ item, onPre
           }}
           numberOfLines={1}
         >
-          {item.lastMessageContent ?? strings.groupHub.newChatButton}
+          {item.lastMessageContent ?? 'Bắt đầu trò chuyện'}
         </Text>
       </View>
 

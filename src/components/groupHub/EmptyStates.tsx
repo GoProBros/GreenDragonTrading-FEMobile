@@ -7,11 +7,9 @@ import { Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Neutral } from '@/constants';
 import { useTheme } from '@/context';
-import { useLanguage } from '@/context';
 
 export const EmptyDirect: React.FC = () => {
   const { colors } = useTheme();
-  const { strings } = useLanguage();
   return (
     <View
       style={{
@@ -43,10 +41,10 @@ export const EmptyDirect: React.FC = () => {
         </Svg>
       </View>
       <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: '700', marginBottom: 8 }}>
-        {strings.groupHub.emptyMessages}
+        {'Chưa có tin nhắn'}
       </Text>
       <Text style={{ color: colors.textMuted, fontSize: 13, textAlign: 'center', lineHeight: 20 }}>
-        {strings.groupHub.emptyMessagesSubtitle}
+        {'Bắt đầu trò chuyện với những người dùng khác'}
       </Text>
     </View>
   );
@@ -54,7 +52,6 @@ export const EmptyDirect: React.FC = () => {
 
 export const EmptyNotifications: React.FC = () => {
   const { colors } = useTheme();
-  const { strings } = useLanguage();
   return (
     <View
       style={{
@@ -86,10 +83,10 @@ export const EmptyNotifications: React.FC = () => {
         </Svg>
       </View>
       <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: '700', marginBottom: 8 }}>
-        {strings.groupHub.emptyNotifications}
+        {'Chưa có thông báo'}
       </Text>
       <Text style={{ color: colors.textMuted, fontSize: 13, textAlign: 'center', lineHeight: 20 }}>
-        {strings.groupHub.emptyNotificationsSubtitle}
+        {'Các thông báo hệ thống sẽ xuất hiện ở đây'}
       </Text>
     </View>
   );
