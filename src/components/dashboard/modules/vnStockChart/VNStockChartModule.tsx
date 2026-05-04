@@ -295,9 +295,10 @@ const CandlestickChart: React.FC<{
 
 interface VNStockChartModuleProps {
   initialTicker?: string;
+  hideSearch?: boolean;
 }
 
-export const VNStockChartModule: React.FC<VNStockChartModuleProps> = ({ initialTicker }) => {
+export const VNStockChartModule: React.FC<VNStockChartModuleProps> = ({ initialTicker, hideSearch = false }) => {
   const {
     ticker, inputText, searchResults, isSearching, showDropdown,
     activeTab, candles, isLoadingChart, isLoadingMore, pendingPrependCountRef,
@@ -315,7 +316,7 @@ export const VNStockChartModule: React.FC<VNStockChartModuleProps> = ({ initialT
     <View style={{ borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' }}>
 
       {/* ── Header: search ── */}
-      <View
+      {!hideSearch && <View
         style={{ padding: MODULE_PADDING, gap: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }}
       >
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -375,7 +376,7 @@ export const VNStockChartModule: React.FC<VNStockChartModuleProps> = ({ initialT
             ))}
           </View>
         )}
-      </View>
+      </View>}
 
       {/* ── Price card ── */}
       <View style={{ padding: MODULE_PADDING, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' }}>

@@ -190,7 +190,12 @@ export const ModuleProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       }
 
       const workspaces = response.data ?? [];
-      let selectedWorkspace = workspaces.find((item) => item.isDefault) ?? workspaces[0];
+      // Maintain current selection if still valid; fall back to default or first.
+      const currentNumericId = workspaceIdRef.current;
+      let selectedWorkspace =
+        (currentNumericId ? workspaces.find((item) => item.id === currentNumericId) : undefined)
+        ?? workspaces.find((item) => item.isDefault)
+        ?? workspaces[0];
 
       if (!selectedWorkspace) {
         const localModules = await loadModulesFromStorage();

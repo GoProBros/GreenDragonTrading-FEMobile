@@ -16,12 +16,14 @@ export function getAvatarGradient(name: string): readonly [string, string] {
 
 export function formatRelative(dateStr: string | null | undefined): string {
   if (!dateStr) return '';
-  const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
-  if (diff < 60) return 'Vừa';
-  if (diff < 3600) return `${Math.floor(diff / 60)} phút trước`;
+  const date = new Date(dateStr);
+  const diff = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (diff < 3600) {
+    return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
+  }
   if (diff < 86400) return `${Math.floor(diff / 3600)} giờ trước`;
   if (diff < 604800) return `${Math.floor(diff / 86400)} ngày trước`;
-  return new Date(dateStr).toLocaleDateString('vi-VN', {
+  return date.toLocaleDateString('vi-VN', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',

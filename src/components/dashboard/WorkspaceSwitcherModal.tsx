@@ -31,6 +31,7 @@ interface WorkspaceSwitcherModalProps extends UseWorkspaceModalReturn {
   isAuthenticated: boolean;
   isWorkspaceLoading: boolean;
   selectWorkspace: (id: string) => Promise<void>;
+  onBackToList: () => void;
 }
 
 const WorkspaceRow: React.FC<{
@@ -50,7 +51,7 @@ const WorkspaceRow: React.FC<{
     <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.borderFaint }}>
       <TouchableOpacity
         onPress={onSelect}
-        style={{ flex: 1, paddingHorizontal: 20, paddingVertical: 14, backgroundColor: isActive ? colors.bgSubtle : 'transparent' }}
+        style={{ flex: 1, paddingHorizontal: 20, paddingVertical: 14 }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           {isActive ? (
@@ -103,6 +104,7 @@ export const WorkspaceSwitcherModal: React.FC<WorkspaceSwitcherModalProps> = ({
   handleConfirmRename,
   handleDeleteWorkspace,
   selectWorkspace,
+  onBackToList,
 }) => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -185,10 +187,7 @@ export const WorkspaceSwitcherModal: React.FC<WorkspaceSwitcherModalProps> = ({
                 <>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, marginBottom: 20 }}>
                     <TouchableOpacity
-                      onPress={() => { setWorkspaceInputName(''); handleStartCreate(); }}
-                      onPressIn={() => {
-                        // Go back to list
-                      }}
+                      onPress={onBackToList}
                       style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgSubtle, alignItems: 'center', justifyContent: 'center' }}
                     >
                       <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">

@@ -6,12 +6,12 @@ import React, { useCallback } from 'react';
 import { View, Text, StatusBar, ScrollView, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Rect } from 'react-native-svg';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { Primary, Neutral, Accent, Semantic, Gradients } from '@/constants';
-import { useTheme, useAuth } from '@/context';
+import { useTheme, useAuth, useWatchlist } from '@/context';
 import type { Module } from '@/context';
 
 import { useModules } from '@/context';
@@ -65,7 +65,14 @@ export const DashboardScreen: React.FC = () => {
   } = useModules();
   const { isAuthenticated } = useAuth();
   const { colors } = useTheme();
+  const { fetchWatchlists } = useWatchlist();
   const headerTop = useHeaderInsets();
+
+  useFocusEffect(
+    useCallback(() => {
+      void fetchWatchlists();
+    }, [fetchWatchlists]),
+  );
 
   const modal = useWorkspaceModal({ createNewWorkspace, renameWorkspace, deleteCurrentWorkspace });
 
@@ -178,6 +185,7 @@ export const DashboardScreen: React.FC = () => {
         isAuthenticated={isAuthenticated}
         isWorkspaceLoading={isWorkspaceLoading}
         selectWorkspace={selectWorkspace}
+        onBackToList={modal.backToList}
       />
     </>
   );

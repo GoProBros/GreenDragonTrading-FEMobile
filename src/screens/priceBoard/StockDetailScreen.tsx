@@ -295,7 +295,7 @@ export const StockDetailScreen: React.FC = () => {
             {/* ─── Chart Tab ─── */}
             {activeTab === CHART_TAB_INDEX && (
               <View style={{ marginTop: 8 }}>
-                <VNStockChartModule initialTicker={ticker} />
+                <VNStockChartModule initialTicker={ticker} hideSearch />
               </View>
             )}
 
@@ -337,19 +337,7 @@ export const StockDetailScreen: React.FC = () => {
                 </View>
               ))}
 
-              {/* Empty fill rows */}
-              {Array.from({ length: 7 }).map((_, index) => (
-                <View key={`empty-${index}`} style={{
-                  flexDirection: 'row', alignItems: 'center',
-                  paddingVertical: 14, paddingHorizontal: 8,
-                  borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.03)',
-                }}>
-                  <Text style={{ flex: 1, fontSize: 14, color: Neutral.dark300, textAlign: 'right' }}>-</Text>
-                  <Text style={{ flex: 1, fontSize: 14, color: Neutral.dark300, textAlign: 'center' }}>-</Text>
-                  <Text style={{ flex: 1, fontSize: 14, color: Neutral.dark300, textAlign: 'center' }}>-</Text>
-                  <Text style={{ flex: 1, fontSize: 14, color: Neutral.dark300 }}>-</Text>
-                </View>
-              ))}
+
             </View>
             )}
 

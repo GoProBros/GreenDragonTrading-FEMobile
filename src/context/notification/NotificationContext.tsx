@@ -107,11 +107,24 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   // Subscribe to real-time ReceiveSystemChatMessage events from NotificationHub.
   // Fires an OS push notification with sound for each event.
   useEffect(() => {
+    const stripHtml = (html: string) =>
+      html
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+
     const unsub = notificationHubService.onSystemMessage((payload) => {
       const title = payload.source === 'PriceAlert' || payload.messageType === 'Alert'
         ? `Cảnh báo giá${payload.ticker ? ` — ${payload.ticker}` : ''}`
         : 'Thông báo hệ thống';
-      const body = payload.content ?? 'Bạn có thông báo mới';
+      const rawBody = payload.content ?? 'Bạn có thông báo mới';
+      const body = stripHtml(rawBody);
       void sendLocalNotification(title, body, { messageId: payload.messageId, sessionId: payload.sessionId });
       incrementUnread();
     });
