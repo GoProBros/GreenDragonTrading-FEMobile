@@ -1,11 +1,11 @@
 ﻿/**
- * FinancialReportModule — Indicator-based design
- * Mirrors the web CapstoneProject implementation.
+ * FinancialReportModule — Full financial report design
+ * Shows balance sheet, income statement, cash flow, and indicator ratios.
  *
  * Layout (top → bottom):
- *  1. Ticker search bar (absolute dropdown)
- *  2. Group tabs (Sinh lời | Tăng trưởng | Sức khỏe TC | HQ & Dòng tiền)
- *  3. Indicator chart (line or bar, SVG, height 160)
+ *  1. Ticker search bar (absolute dropdown) — optional via hideSearch
+ *  2. Group tabs (Cân đối KT | Kết quả KD | Dòng tiền | Chỉ số)
+ *  3. Chart (SVG bar/line, height 160)
  *  4. Period navigator (Hàng Năm / Hàng Quý + 4 period labels + prev/next)
  *  5. Metrics table (label column + 4 value columns)
  */
@@ -51,10 +51,10 @@ import type { SimpleSymbolDto } from '@/types/symbol';
 // ── accent colours by group ───────────────────────────────────────────────────
 
 const GROUP_ACCENT: Record<IndicatorGroupKey, string> = {
-  profitability: Primary[600],
-  growth: Primary[600],
-  financialHealth: Primary[600],
-  efficiencyCashflow: Primary[600],
+  balanceSheet: Primary[600],
+  incomeStatement: Primary[600],
+  cashFlow: Primary[600],
+  indicators: Primary[600],
 };
 
 // ── cell tone colours ─────────────────────────────────────────────────────────
@@ -73,7 +73,7 @@ interface IndicatorChartProps {
 }
 
 const CHART_HEIGHT = 160;
-const PAD = { top: 12, right: 8, bottom: 24, left: 36 };
+const PAD = { top: 12, right: 24, bottom: 24, left: 36 };
 
 const IndicatorChart: React.FC<IndicatorChartProps> = ({ chartType, data, series }) => {
   const [width, setWidth] = useState(0);
@@ -425,13 +425,17 @@ const PeriodNavigator: React.FC<PeriodNavigatorProps> = ({
 
     {/* Row 2: Year navigation arrows + period labels */}
     <View style={styles.periodNavRow}>
+      {/* Spacer matching metricTableLabel width */}
+      <View style={styles.periodNavSpacer} />
+
+      {/* Left arrow, flush against year labels */}
       <TouchableOpacity
-        style={[styles.navArrow, { opacity: canGoPrev ? 1 : 0.3 }]}
+        style={{ opacity: canGoPrev ? 1 : 0.3 }}
         onPress={onPrev}
         disabled={!canGoPrev}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >
-        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+        <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
           <Path d="M15 19l-7-7 7-7" stroke={textColor} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       </TouchableOpacity>
@@ -440,18 +444,19 @@ const PeriodNavigator: React.FC<PeriodNavigatorProps> = ({
         {periodLabels.map((label) => (
           <Text key={label} style={[styles.periodLabel, { color: textColor }]}>{label}</Text>
         ))}
-        {Array.from({ length: Math.max(0, 4 - periodLabels.length) }).map((_, i) => (
+        {Array.from({ length: Math.max(0, 3 - periodLabels.length) }).map((_, i) => (
           <Text key={`ep-${i}`} style={styles.periodLabel}> </Text>
         ))}
       </View>
 
+      {/* Right arrow, flush against year labels */}
       <TouchableOpacity
-        style={[styles.navArrow, { opacity: canGoNext ? 1 : 0.3 }]}
+        style={{ opacity: canGoNext ? 1 : 0.3 }}
         onPress={onNext}
         disabled={!canGoNext}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >
-        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+        <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
           <Path d="M9 5l7 7-7 7" stroke={textColor} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       </TouchableOpacity>
@@ -463,9 +468,10 @@ const PeriodNavigator: React.FC<PeriodNavigatorProps> = ({
 
 interface FinancialReportModuleProps {
   ticker?: string;
+  hideSearch?: boolean;
 }
 
-export const FinancialReportModule: React.FC<FinancialReportModuleProps> = ({ ticker: initialTicker }) => {
+export const FinancialReportModule: React.FC<FinancialReportModuleProps> = ({ ticker: initialTicker, hideSearch = false }) => {
   const { colors } = useTheme();
   const tabBarHeight = useSafeBottomTabBarHeight();
 
@@ -501,22 +507,24 @@ export const FinancialReportModule: React.FC<FinancialReportModuleProps> = ({ ti
   );
 
   return (
-    <View style={styles.container}>
+    <View style={hideSearch ? undefined : styles.container}>
 
       {/* 1. Ticker search bar */}
-      <TickerSearchBar
-        ticker={ticker}
-        inputText={inputText}
-        setInputText={setInputText}
-        onSubmit={submitTicker}
-        searchResults={searchResults}
-        isSearching={isSearching}
-        onSelect={selectSearchResult}
-        textColor={colors.textPrimary}
-        mutedColor={colors.textMuted}
-        cardBg={colors.bgCard}
-        borderColor={colors.borderFaint}
-      />
+      {!hideSearch && (
+        <TickerSearchBar
+          ticker={ticker}
+          inputText={inputText}
+          setInputText={setInputText}
+          onSubmit={submitTicker}
+          searchResults={searchResults}
+          isSearching={isSearching}
+          onSelect={selectSearchResult}
+          textColor={colors.textPrimary}
+          mutedColor={colors.textMuted}
+          cardBg={colors.bgCard}
+          borderColor={colors.borderFaint}
+        />
+      )}
 
       {/* 2. Group tabs */}
       <GroupTabs
@@ -553,72 +561,82 @@ export const FinancialReportModule: React.FC<FinancialReportModuleProps> = ({ ti
             </LinearGradient>
           </TouchableOpacity>
         </View>
-      ) : (
-        <ScrollView
-          style={styles.bodyContainer}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: tabBarHeight }}
-        >
-          {/* Chart */}
-          <IndicatorChart chartType={chartType} data={chartData} series={chartSeries} />
-
-          {/* 3. Period navigator */}
-          <PeriodNavigator
-            activePeriodTab={periodTab}
-            onChangePeriodTab={setPeriodTab}
-            periodLabels={periodLabels}
-            canGoPrev={canGoPrev}
-            canGoNext={canGoNext}
-            onPrev={goPrev}
-            onNext={goNext}
-            mutedColor={colors.textMuted}
-            textColor={colors.textPrimary}
-          />
-
-          <View style={[styles.divider, { backgroundColor: colors.borderFaint }]} />
-
-          {isLoading && (
-            <ActivityIndicator size="small" color={Primary[500]} style={styles.inlineLoader} />
-          )}
-
-          {/* 4. Metrics rows */}
-          {metricRows.length === 0 && !isLoading ? (
-            <View style={styles.centered}>
-              <Text style={[styles.stateText, { color: colors.textMuted }]}>
-                Không có dữ liệu chỉ số tài chính
-              </Text>
-            </View>
-          ) : (
+      ) : (() => {
+          const bodyContent = (
             <>
-              {metricRows.map((row, idx) => (
-                <View
-                  key={row.key}
-                  style={[
-                    styles.metricTableRow,
-                    idx % 2 === 0 && styles.metricTableRowEven,
-                    { borderBottomColor: colors.borderFaint },
-                  ]}
-                >
-                  <Text style={[styles.metricTableLabel, { color: colors.textMuted }]} numberOfLines={2}>
-                    {row.label}
+              {/* Chart */}
+              <IndicatorChart chartType={chartType} data={chartData} series={chartSeries} />
+
+              {/* 3. Period navigator */}
+              <PeriodNavigator
+                activePeriodTab={periodTab}
+                onChangePeriodTab={setPeriodTab}
+                periodLabels={periodLabels}
+                canGoPrev={canGoPrev}
+                canGoNext={canGoNext}
+                onPrev={goPrev}
+                onNext={goNext}
+                mutedColor={colors.textMuted}
+                textColor={colors.textPrimary}
+              />
+
+              <View style={[styles.divider, { backgroundColor: colors.borderFaint }]} />
+
+              {isLoading && (
+                <ActivityIndicator size="small" color={Primary[500]} style={styles.inlineLoader} />
+              )}
+
+              {/* 4. Metrics rows */}
+              {metricRows.length === 0 && !isLoading ? (
+                <View style={styles.centered}>
+                  <Text style={[styles.stateText, { color: colors.textMuted }]}>
+                    Không có dữ liệu báo cáo tài chính
                   </Text>
-                  {row.cells.map((cell) => {
-                    const cellColor = toneColor(cell.tone) ?? (cell.text === '—' ? '#555' : colors.textPrimary);
-                    return (
-                      <Text key={cell.key} style={[styles.metricTableCell, { color: cellColor }]}>
-                        {cell.text}
-                      </Text>
-                    );
-                  })}
-                  {Array.from({ length: Math.max(0, 4 - row.cells.length) }).map((_, i) => (
-                    <Text key={`ec-${i}`} style={[styles.metricTableCell, { color: '#555' }]}>—</Text>
-                  ))}
                 </View>
-              ))}
+              ) : (
+                <>
+                  {metricRows.map((row, idx) => (
+                    <View
+                      key={row.key}
+                      style={[
+                        styles.metricTableRow,
+                        idx % 2 === 0 && styles.metricTableRowEven,
+                        { borderBottomColor: colors.borderFaint },
+                      ]}
+                    >
+                      <Text style={[styles.metricTableLabel, { color: colors.textMuted }]} numberOfLines={2}>
+                        {row.label}
+                      </Text>
+                      {row.cells.map((cell) => {
+                        const cellColor = toneColor(cell.tone) ?? (cell.text === '—' ? '#555' : colors.textPrimary);
+                        return (
+                          <Text key={cell.key} style={[styles.metricTableCell, { color: cellColor }]}>
+                            {cell.text}
+                          </Text>
+                        );
+                      })}
+                      {Array.from({ length: Math.max(0, 3 - row.cells.length) }).map((_, i) => (
+                        <Text key={`ec-${i}`} style={[styles.metricTableCell, { color: '#555' }]}>—</Text>
+                      ))}
+                    </View>
+                  ))}
+                </>
+              )}
             </>
-          )}
-        </ScrollView>
-      )}
+          );
+
+          return hideSearch ? (
+            <View>{bodyContent}</View>
+          ) : (
+            <ScrollView
+              style={styles.bodyContainer}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: tabBarHeight }}
+            >
+              {bodyContent}
+            </ScrollView>
+          );
+        })()}
     </View>
   );
 };
@@ -748,13 +766,12 @@ const styles = StyleSheet.create({
   periodNavRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  navArrow: { paddingHorizontal: 8, paddingVertical: 4 },
-  periodLabelsCols: { flex: 1, flexDirection: 'row', justifyContent: 'space-around' },
-  periodLabel: { fontSize: 11, fontWeight: '700', textAlign: 'center', flex: 1 },
+  periodNavSpacer: { width: 100, marginRight: 4 },
+  periodLabelsCols: { flex: 1, flexDirection: 'row' },
+  periodLabel: { flex: 1, fontSize: 11, fontWeight: '700', textAlign: 'center' },
 
   // Divider / inline loader
   divider: { height: StyleSheet.hairlineWidth, marginHorizontal: 12 },
@@ -770,8 +787,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   metricTableRowEven: { backgroundColor: 'rgba(255,255,255,0.03)' },
-  metricTableLabel: { flex: 1, fontSize: 12, lineHeight: 16, marginRight: 4 },
-  metricTableCell: { width: 64, fontSize: 12, fontWeight: '600', textAlign: 'center' },
+  metricTableLabel: { width: 100, fontSize: 12, lineHeight: 16, marginRight: 4 },
+  metricTableCell: { flex: 1, fontSize: 11, fontWeight: '600', textAlign: 'center' },
   noMetricsText: { textAlign: 'center', paddingVertical: 24, fontSize: 13 },
 
   // Chart
@@ -804,11 +821,10 @@ const styles = StyleSheet.create({
 
   // State views
   centered: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
-    paddingVertical: 32,
+    paddingVertical: 60,
   },
   stateText: { fontSize: 13, marginTop: 12, textAlign: 'center' },
   retryBtn: { marginTop: 16, paddingHorizontal: 24, paddingVertical: 8, borderRadius: 8 },

@@ -49,9 +49,11 @@ export const HeatmapModule: React.FC = () => {
         if (indices.length === 0) return;
         const opts = indices.map((idx) => ({ value: idx.code, label: idx.code }));
         setIndexOptions([...opts, ALL_MARKET_OPTION]);
-        // Set default to first index if current default no longer exists
+        // Only reset indexFilter if the current value is no longer in the list
         const codes = indices.map((i) => i.code);
-        if (codes.length > 0) setIndexFilter(codes[0]);
+        if (codes.length > 0) {
+          setIndexFilter((prev) => (prev && codes.includes(prev) ? prev : codes[0]));
+        }
       })
       .catch(() => {
         // Keep fallback options on error
@@ -84,9 +86,6 @@ export const HeatmapModule: React.FC = () => {
   const handleIndexChange = useCallback((v: IndexFilter) => {
     setIndexFilter(v);
     setSelectedItem(null);
-    setActiveSector(null);
-    setActiveWatchlistId(null);
-    setWatchlistTickers(null);
   }, []);
 
   const handleSelectWatchlist = useCallback(

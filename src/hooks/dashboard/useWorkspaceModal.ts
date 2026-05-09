@@ -21,6 +21,7 @@ export interface UseWorkspaceModalReturn {
   isCrudLoading: boolean;
   openPicker: () => void;
   closeWorkspacePicker: () => void;
+  backToList: () => void;
   setWorkspaceInputName: (name: string) => void;
   handleStartCreate: () => void;
   handleStartRename: (key: string, currentName: string) => void;
@@ -47,6 +48,12 @@ export function useWorkspaceModal({
 
   const closeWorkspacePicker = useCallback(() => {
     setShowWorkspacePicker(false);
+    setPickerMode('list');
+    setWorkspaceInputName('');
+    setEditingWorkspaceKey(null);
+  }, []);
+
+  const backToList = useCallback(() => {
     setPickerMode('list');
     setWorkspaceInputName('');
     setEditingWorkspaceKey(null);
@@ -121,6 +128,7 @@ export function useWorkspaceModal({
     isCrudLoading,
     openPicker,
     closeWorkspacePicker,
+    backToList,
     setWorkspaceInputName,
     handleStartCreate,
     handleStartRename,

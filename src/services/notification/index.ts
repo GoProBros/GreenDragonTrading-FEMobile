@@ -6,4 +6,5 @@ export {
   sendLocalNotification,
   setBadgeCount,
   registerExpoPushToken,
+  unregisterExpoPushToken,
 } from './pushNotificationService';

@@ -5,10 +5,13 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Text,
   TextInput,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -39,18 +42,24 @@ export const NewDirectChatModal: React.FC<NewDirectChatModalProps> = ({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end' }}>
-        <View
-          style={{
-            backgroundColor: colors.bgCard,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
-            padding: 24,
-            paddingBottom: 40,
-            borderTopWidth: 1,
-            borderTopColor: colors.borderSubtle,
-          }}
-        >
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <TouchableWithoutFeedback onPress={onClose}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end' }}>
+            <TouchableWithoutFeedback>
+              <View
+                style={{
+                  backgroundColor: colors.bgCard,
+                  borderTopLeftRadius: 24,
+                  borderTopRightRadius: 24,
+                  padding: 24,
+                  paddingBottom: 40,
+                  borderTopWidth: 1,
+                  borderTopColor: colors.borderSubtle,
+                }}
+              >
           <View
             style={{
               width: 40,
@@ -142,7 +151,10 @@ export const NewDirectChatModal: React.FC<NewDirectChatModalProps> = ({
             </LinearGradient>
           </TouchableOpacity>
         </View>
-      </View>
+      </TouchableWithoutFeedback>
+    </View>
+  </TouchableWithoutFeedback>
+</KeyboardAvoidingView>
     </Modal>
   );
 };

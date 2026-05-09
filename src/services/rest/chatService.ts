@@ -170,7 +170,10 @@ export async function sendDirectMessage(
 export async function markSessionAsRead(sessionId: number): Promise<void> {
   await apiService.patch(`/chat/sessions/${sessionId}/read`, {});
 }
-
+/** PATCH /chat/sessions/read-all — mark ALL sessions as read for current user */
+export async function markAllSessionsAsRead(): Promise<void> {
+  await apiService.patch('/chat/sessions/read-all', {});
+}
 /** GET /chat/sessions â€” returns only System-type sessions */
 export async function getSystemSessions(): Promise<ChatSessionListItem[]> {
   const res = await apiService.get<ChatSessionListItem[]>('/chat/sessions');

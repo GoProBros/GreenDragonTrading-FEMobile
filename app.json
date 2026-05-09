@@ -2,7 +2,7 @@
   "expo": {
     "name": "KF Stock",
     "slug": "kafi-stock-mobile",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "scheme": "kafistock",
     "userInterfaceStyle": "automatic",
@@ -17,6 +17,7 @@
     },
     "android": {
       "package": "com.kafistock.mobile",
+      "googleServicesFile": "./android/app/google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/KF Stock_Logo_Adaptive.png",
         "backgroundColor": "#2d2f3e"
@@ -33,7 +34,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/KF Stock_Logo.png",
-          "color": "#2d2f3e",
+          "color": "#a855f7",
           "sounds": []
         }
       ]
