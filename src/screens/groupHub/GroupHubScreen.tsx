@@ -49,7 +49,7 @@ const DIRECT_SESSION_TYPE = 2;
 export const GroupHubScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
   const data = useGroupHubData();
-  const { setUnreadCount } = useNotifications();
+  const { setUnreadCount, setUnreadDirectCount } = useNotifications();
   const { colors } = useTheme();
   const headerTop = useHeaderInsets();
 
@@ -63,6 +63,14 @@ export const GroupHubScreen: React.FC = () => {
 
   const handleDirectPress = useCallback(
     (item: DirectSessionListItem) => {
+      // Mark session as read and update global direct unread count
+      data.setDirectSessions((prev) => {
+        const updated = prev.map((s) =>
+          s.sessionId === item.sessionId ? { ...s, hasUnread: false } : s,
+        );
+        setUnreadDirectCount(updated.filter((s) => s.hasUnread).length);
+        return updated;
+      });
       navigation.navigate('ChatConversation', {
         sessionId: item.sessionId,
         sessionType: DIRECT_SESSION_TYPE,
@@ -70,7 +78,7 @@ export const GroupHubScreen: React.FC = () => {
         otherParticipant: item.otherParticipant,
       });
     },
-    [navigation],
+    [navigation, data, setUnreadDirectCount],
   );
 
   const handleNotifPress = useCallback(
@@ -142,6 +150,7 @@ export const GroupHubScreen: React.FC = () => {
   const unreadNotifCount = data.notifications.filter(
     (n) => n.isUnreadForCurrentUser && !data.readIds.has(n.id),
   ).length;
+  const unreadDirectCount = data.directSessions.filter((s) => s.hasUnread).length;
 
   const refreshControl = (
     <RefreshControl
@@ -219,6 +228,21 @@ export const GroupHubScreen: React.FC = () => {
                 </Svg>
               </TouchableOpacity>
             )}
+            {activeTab === 1 && (
+              <TouchableOpacity
+                onPress={() => data.markAllRead()}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 8,
+                  backgroundColor: 'rgba(6,182,212,0.12)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(6,182,212,0.25)',
+                }}
+              >
+                <Text style={{ color: Stock.floor, fontSize: 13, fontWeight: '600' }}>Đọc tất cả</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           {/* Sub-tabs */}
@@ -265,6 +289,26 @@ export const GroupHubScreen: React.FC = () => {
                     >
                       <Text style={{ color: 'white', fontSize: 10, fontWeight: '700' }}>
                         {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+                      </Text>
+                    </LinearGradient>
+                  )}
+                  {i === 0 && unreadDirectCount > 0 && (
+                    <LinearGradient
+                      colors={Gradients.cyanTeal}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={{
+                        marginLeft: 6,
+                        minWidth: 18,
+                        height: 18,
+                        borderRadius: 9,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingHorizontal: 4,
+                      }}
+                    >
+                      <Text style={{ color: 'white', fontSize: 10, fontWeight: '700' }}>
+                        {unreadDirectCount > 99 ? '99+' : unreadDirectCount}
                       </Text>
                     </LinearGradient>
                   )}

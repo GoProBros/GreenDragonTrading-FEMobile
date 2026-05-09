@@ -375,9 +375,7 @@ export const StockDetailScreen: React.FC = () => {
 
             {/* ─── Chỉ số cơ bản ─── */}
             {activeTab === 3 && (
-              <View style={{ height: 600 }}>
-                <FinancialReportModule ticker={ticker} />
-              </View>
+              <FinancialReportModule ticker={ticker} hideSearch />
             )}
 
             <View style={{ height: 80 }} />

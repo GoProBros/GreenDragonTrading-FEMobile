@@ -8,21 +8,18 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { Accent, Stock } from '@/constants';
 import { useTheme } from '@/context';
+import { renderInline } from '@/components/ai/RenderHtml';
 import type { ChatMessageSimpleDto } from '@/types/chat';
 import { formatRelative } from './utils';
 
-/** Strip HTML tags and decode basic entities for plain-text preview. */
-function stripHtml(html: string): string {
-  return html
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\s{2,}/g, ' ')
-    .trim();
+/** Strip block tags but keep inline HTML for renderInline to process. */
+function extractInlineContent(html: string): string[] {
+  const src = html.replace(/<\/?\s*br\s*\/?>/gi, '\n');
+  const stripped = src.replace(/<\/?(h[1-6]|p|div|ul|ol|li|blockquote)(\s[^>]*)?>/gi, ' ');
+  return stripped
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
 }
 
 const BELL_PATH =
@@ -38,10 +35,9 @@ export const NotificationCard = React.memo<NotificationCardProps>(({ item, isRea
   const timeStr = formatRelative(item.createdAt);
   const { colors } = useTheme();
 
-  const plainText = stripHtml(item.content);
-  const lines = plainText.split('\n').filter((l) => l.trim().length > 0);
-  const headline = lines[0] ?? plainText;
-  const body = lines.slice(1).join('\n').trim();
+  const lines = extractInlineContent(item.content);
+  const headlineHtml = lines[0] ?? '';
+  const bodyHtml = lines.slice(1).join(' ').trim();
 
   return (
     <TouchableOpacity
@@ -116,19 +112,19 @@ export const NotificationCard = React.memo<NotificationCardProps>(({ item, isRea
             fontSize: 14,
             fontWeight: isRead ? '500' : '700',
             lineHeight: 20,
-            marginBottom: body.length > 0 ? 4 : 0,
+            marginBottom: bodyHtml.length > 0 ? 4 : 0,
           }}
           numberOfLines={2}
         >
-          {headline}
+          {renderInline(headlineHtml, isRead ? colors.textMuted : colors.textPrimary, 14)}
         </Text>
 
-        {body.length > 0 && (
+        {bodyHtml.length > 0 && (
           <Text
             style={{ color: colors.textMuted, fontSize: 13, lineHeight: 19 }}
             numberOfLines={2}
           >
-            {body}
+            {renderInline(bodyHtml, colors.textMuted, 13)}
           </Text>
         )}
 

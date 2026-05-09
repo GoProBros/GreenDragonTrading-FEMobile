@@ -110,3 +110,18 @@ export async function registerExpoPushToken(): Promise<void> {
     if (__DEV__) console.warn('[PushNotification] registerExpoPushToken failed:', e);
   }
 }
+
+/**
+ * Remove the Expo push token for this device from the backend on logout.
+ * Prevents push notifications from being delivered to a signed-out user.
+ */
+export async function unregisterExpoPushToken(): Promise<void> {
+  try {
+    const tokenData = await Notifications.getExpoPushTokenAsync({ projectId: EAS_PROJECT_ID });
+    const expoPushToken = tokenData.data;
+    await apiService.post<void>('/notifications/unregister-token', { expoPushToken });
+  } catch (e) {
+    // Non-critical — token will be overwritten on next login anyway
+    if (__DEV__) console.warn('[PushNotification] unregisterExpoPushToken failed:', e);
+  }
+}

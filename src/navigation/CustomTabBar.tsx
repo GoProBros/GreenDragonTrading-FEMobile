@@ -21,7 +21,8 @@ import {
 export const CustomTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, navigation }) => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { unreadCount } = useNotifications();
+  const { unreadCount, unreadDirectCount } = useNotifications();
+  const totalGroupHubUnread = unreadCount + unreadDirectCount;
   const setTabBarHeight = React.useContext(BottomTabBarHeightCallbackContext);
   const bottomPadding =
     Math.max(insets.bottom, Platform.OS === 'ios' ? 20 : 0) +
@@ -156,10 +157,10 @@ export const CustomTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, 
                   </TouchableOpacity>
 
                   {/* Notification badge for GroupHub */}
-                  {isGroupHub && unreadCount > 0 && (
+                  {isGroupHub && totalGroupHubUnread > 0 && (
                     <View style={styles.notifBadge}>
                       <Text style={styles.notifBadgeText}>
-                        {unreadCount > 99 ? '99+' : String(unreadCount)}
+                        {totalGroupHubUnread > 99 ? '99+' : String(totalGroupHubUnread)}
                       </Text>
                     </View>
                   )}

@@ -11,6 +11,7 @@ import {
   FlatList,
   TouchableOpacity,
 } from 'react-native';
+import { useNotifications } from '@/context/notification/NotificationContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Neutral, Stock, Primary, darkColors } from '@/constants';
@@ -69,6 +70,8 @@ const MOCK_NOTIFICATIONS: Notification[] = [
 ];
 
 export const NotificationScreen: React.FC = () => {
+  const { markAllRead, unreadCount } = useNotifications();
+
   const getIconByType = (type: string) => {
     switch (type) {
       case 'price':
@@ -144,12 +147,14 @@ export const NotificationScreen: React.FC = () => {
           <View className="flex-row items-center justify-between px-4 py-3 border-b border-white/[0.05]">
             <View className="flex-row items-center flex-1">
               <Text className="text-xl font-bold text-white">Thông báo</Text>
-              <View className="ml-2 bg-primary-500/20 px-2 py-0.5 rounded-full">
-                <Text className="text-[11px] font-semibold text-primary-400">2 mới</Text>
-              </View>
+              {unreadCount > 0 && (
+                <View className="ml-2 px-2 py-0.5 rounded-full" style={{ backgroundColor: 'rgba(34,197,94,0.2)' }}>
+                  <Text style={{ fontSize: 11, fontWeight: '600', color: Primary[400] }}>{unreadCount} mới</Text>
+                </View>
+              )}
             </View>
-            <TouchableOpacity className="px-3 py-1.5">
-              <Text className="text-[13px] font-medium text-primary-400">Đọc tất cả</Text>
+            <TouchableOpacity style={{ paddingHorizontal: 12, paddingVertical: 6 }} onPress={() => void markAllRead()}>
+              <Text style={{ fontSize: 13, fontWeight: '500', color: Primary[400] }}>Đọc tất cả</Text>
             </TouchableOpacity>
           </View>
 

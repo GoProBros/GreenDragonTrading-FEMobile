@@ -344,7 +344,7 @@ export const PriceBoardScreen: React.FC = () => {
               placeholder={'Chọn danh mục'}
               addTickerLabel={'Thêm mã'}
               createLabel={'Tạo mới'}
-              onPickerPress={() => setShowWatchlistPicker(true)}
+              onPickerPress={() => { fetchWatchlists(); setShowWatchlistPicker(true); }}
               onAddTickerPress={() => setShowAddTickerModal(true)}
               onCreatePress={() => setShowCreateWatchlist(true)}
               colors={colors}
@@ -476,7 +476,16 @@ export const PriceBoardScreen: React.FC = () => {
               nestedScrollEnabled
             >
               <VNStockChartModule />
-              <GlobalStockChartModule />
+              <View style={{ marginHorizontal: 16, marginTop: 20, marginBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
+                <Text style={{ color: 'rgba(255,255,255,0.3)', fontSize: 11, fontWeight: '600', letterSpacing: 0.5, textTransform: 'uppercase' }}>
+                  {'Thị trường quốc tế'}
+                </Text>
+                <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
+              </View>
+              <View style={{ marginTop: 8 }}>
+                <GlobalStockChartModule />
+              </View>
             </ScrollView>
           ) : activeTab === TAB_NEWS ? (
             <NewsModule
